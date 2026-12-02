@@ -47,7 +47,7 @@ const targets = new Targets({ scene, world, phys, effects: fx, audio });
 // viewmodel lighting (own sun with a tight shadow frustum => crisp contact shadows on the gun/hands)
 const vmSun = new THREE.DirectionalLight(0xffffff, 2); vmSun.castShadow = true; vmSun.shadow.mapSize.set(1024, 1024);
 Object.assign(vmSun.shadow.camera, { left: -0.4, right: 0.4, top: 0.4, bottom: -0.4, near: 0.05, far: 4 });
-vmSun.shadow.bias = -0.0004; vmSun.shadow.normalBias = 0.002;
+vmSun.shadow.bias = -0.0004; vmSun.shadow.normalBias = 0.004;
 const vmHemi = new THREE.HemisphereLight(0xffffff, 0x886644, 0.4);
 const vmFlood = new THREE.PointLight(0xfff0d6, 0, 3, 1.5); vmFlood.position.set(0.4, 0.5, 0.2);
 vmScene.add(vmSun, vmSun.target, vmHemi); vmCamera.add(vmFlood);

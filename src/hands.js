@@ -3,12 +3,13 @@
 // width ±0.0144, 24° grip angle). Model space: +X muzzle, +Y up, +Z right side.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fabricNormalTexture, vnoise } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const front = (y) => 0.061 + 0.445 * (y + 0.0625);
 const back = (y) => 0.0024 + 0.47 * (y + 0.0625);
 const GRIP_ROT = -Math.atan(0.455); // tilt of the grip axis
-const prep = (g) => { const n = g.index ? g.toNonIndexed() : g; if (n.attributes.uv) n.deleteAttribute('uv'); return n; };
+const prep = (g) => (g.index ? g.toNonIndexed() : g); // uv kept for the fabric normal map
 
 // finger = tube along a curve + spherical caps; radii taper toward the tip
 function fingerGeo(points, r0, r1, seg = 18) {
@@ -18,7 +19,9 @@ function fingerGeo(points, r0, r1, seg = 18) {
   const pos = tube.attributes.position, nrm = tube.attributes.normal;
   const frames = curve.computeFrenetFrames(seg, false);
   for (let i = 0; i <= seg; i++) {
-    const t = i / seg, r = r0 + (r1 - r0) * t, c = curve.getPointAt(t);
+    const t = i / seg, c = curve.getPointAt(t);
+    // knuckle bulges at the two finger joints
+    const r = (r0 + (r1 - r0) * t) * (1 + 0.09 * Math.exp(-(((t - 0.36) / 0.07) ** 2)) + 0.07 * Math.exp(-(((t - 0.68) / 0.06) ** 2)));
     for (let j = 0; j <= 10; j++) {
       const k = i * 11 + j;
       const n = V(nrm.getX(k), nrm.getY(k), nrm.getZ(k));
@@ -28,7 +31,22 @@ function fingerGeo(points, r0, r1, seg = 18) {
   void frames;
   const a = new THREE.SphereGeometry(r0, 10, 8); a.translate(...curve.getPointAt(0).toArray());
   const b = new THREE.SphereGeometry(r1, 10, 8); b.translate(...curve.getPointAt(1).toArray());
-  return mergeGeometries([tube.toNonIndexed(), a.toNonIndexed(), b.toNonIndexed()].map((g) => { g.deleteAttribute('uv'); return g; }));
+  return mergeGeometries([tube.toNonIndexed(), a.toNonIndexed(), b.toNonIndexed()]);
+}
+function sleeve(a, b, r0, r1) { // cloth sleeve: tapered tube with wrinkles + a hem at the cuff end
+  const len = a.distanceTo(b);
+  const g = new THREE.CylinderGeometry(r1, r0, len, 20, 16, false);
+  const p = g.attributes.position, v = V(0, 0, 0);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const u = v.y / len + 0.5, ang = Math.atan2(v.z, v.x);
+    const wr = 1 + 0.07 * Math.sin(u * 38 + Math.sin(ang * 3) * 2) * Math.exp(-u * 2.5) + 0.05 * (vnoise(ang * 2 + 3, u * 9) - 0.5) + (u < 0.035 ? 0.08 : 0);
+    p.setX(i, v.x * wr); p.setZ(i, v.z * wr);
+  }
+  g.computeVertexNormals();
+  g.translate(0, len / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())); g.translate(a.x, a.y, a.z);
+  return prep(g);
 }
 function limb(a, b, r0, r1, seg = 14) { // tapered cylinder between two points
   const len = a.distanceTo(b);
@@ -51,9 +69,10 @@ function pad(center, size, rotZ, rotY = 0) { // smooth rounded box (superellipso
 }
 
 export function buildHands() {
-  const glove = new THREE.MeshPhysicalMaterial({ color: 0x4a3f32, roughness: 0.8, sheen: 0.35, sheenRoughness: 0.7, sheenColor: new THREE.Color(0x8a7a62) });
+  const weave = fabricNormalTexture(); weave.repeat.set(6, 3);
+  const glove = new THREE.MeshPhysicalMaterial({ normalMap: weave, normalScale: new THREE.Vector2(1, 1), color: 0x2a2621, roughness: 0.9, sheen: 0.12, sheenRoughness: 0.7, sheenColor: new THREE.Color(0x3a342c) });
   const knuckle = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.55 });
-  const sleeve = new THREE.MeshStandardMaterial({ color: 0x7c6d52, roughness: 0.95 });
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x7c6d52, roughness: 0.95, normalMap: weave, normalScale: new THREE.Vector2(0.35, 0.35) });
   const group = new THREE.Group();
   const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; m.userData.cast = true; return m; };
 
@@ -84,7 +103,10 @@ export function buildHands() {
   // wrist + forearm + sleeve back toward the shooter
   const rw = V(back(-0.09) - 0.012, -0.096, 0.016);
   right.add(mk(limb(rw, V(-0.06, -0.12, 0.04), 0.027, 0.03), glove));
-  right.add(mk(limb(V(-0.06, -0.12, 0.04), V(-0.45, -0.6, 0.2), 0.035, 0.048), sleeve));
+  right.add(mk(limb(rw.clone().lerp(V(-0.06, -0.12, 0.04), 0.45), rw.clone().lerp(V(-0.06, -0.12, 0.04), 0.8), 0.0315, 0.0325), knuckle)); // velcro cuff strap
+  right.add(mk(sleeve(V(-0.055, -0.118, 0.039), V(-0.45, -0.6, 0.2), 0.036, 0.05), sleeveMat));
+  // TPU knuckle pads on the strong hand's fingers
+  for (const y of [-0.0665, -0.0835, -0.0995]) right.add(mk(pad(V(front(y) - 0.004, y, 0.029), [0.013, 0.011, 0.007], 0, 0.5), knuckle));
 
   // ---------------- left (support) hand
   const support = new THREE.Group(); group.add(support);
@@ -101,7 +123,8 @@ export function buildHands() {
   support.add(mk(mergeGeometries(sParts), glove));
   const lw = V(back(-0.1) + 0.004, -0.106, -0.03);
   support.add(mk(limb(lw, V(-0.05, -0.13, -0.06), 0.027, 0.03), glove));
-  support.add(mk(limb(V(-0.05, -0.13, -0.06), V(-0.43, -0.6, -0.24), 0.035, 0.048), sleeve));
+  support.add(mk(limb(lw.clone().lerp(V(-0.05, -0.13, -0.06), 0.45), lw.clone().lerp(V(-0.05, -0.13, -0.06), 0.8), 0.0315, 0.0325), knuckle));
+  support.add(mk(sleeve(V(-0.045, -0.128, -0.058), V(-0.43, -0.6, -0.24), 0.036, 0.05), sleeveMat));
 
   const state = { trigger: 0, supportOff: 0 };
   const posAttr = idx.geometry.attributes.position;

@@ -115,8 +115,9 @@ export class Weapon {
 
   // ------------------------------------------------------------ input actions
   fire(playerVel) {
-    if (this.blocked || this.time - this.lastFire < 0.085) return;
-    if (this.busy) return;
+    if (this.blocked) return;
+    if (this.slideCycle >= 0 && !this.cur && !this.queue.length) { this._pendingFire = playerVel || true; return; } // fired again mid-cycle: shoot when the trigger resets
+    if (this.time - this.lastFire < 0.085 || this.busy) return;
     this.lastFire = this.time;
     this.trigger = 1;
     if (!this.striker || this.slideLocked) { this.audio.click(); this.toast(this.slideLocked ? 'Slide locked back — V to release' : 'Dead trigger — rack the slide (V)'); return; }
@@ -162,7 +163,7 @@ export class Weapon {
   }
 
   _malfHint() {
-    return { stovepipe: 'STOVEPIPE — tap-rack: V', ftf: 'FAILURE TO FEED — tap-rack: V', doubleFeed: 'DOUBLE FEED — lock slide (hold V), strip mag (X), rack (V), reload (R), rack (V)' }[this.malf];
+    return { stovepipe: 'STOVEPIPE — tap-rack: V', ftf: 'FAILURE TO FEED — tap-rack: V', doubleFeed: 'DOUBLE FEED — hold V (lock slide) → X (strip mag) → R (reload) → V (release)' }[this.malf];
   }
 
   // V pressed (tap) — decided on release so "hold V" can lock the slide
@@ -250,7 +251,7 @@ export class Weapon {
         this.mag = null; st.magOut = 0;
         if (this.malf === 'doubleFeed') { // stripping the mag frees both jammed rounds: they fall out of the port
           this.malf = null; this.chamber = 'empty'; this._eject(false); this._eject(false);
-          this.toast('Jam cleared — reload (R), then rack (V)');
+          this.toast('Jam cleared — reload (R), then release the slide (V)');
         } else this._event('status', 'Magazine out');
         this.syncVisual();
       }),
@@ -368,6 +369,7 @@ export class Weapon {
             this.syncVisual();
           }
           this.slideCycle = -1;
+          if (this._pendingFire) { const v = this._pendingFire; this._pendingFire = null; this.lastFire = -1; this.fire(v === true ? null : v); }
         }
       }
       if (this.slideCycle < 0 || t < back) this.syncVisual();
@@ -409,9 +411,9 @@ export class Weapon {
     this._camRecover = rec;
 
     // ---- compose viewmodel transform (vm camera space)
-    const sightY = this.p.sightLine ? this.p.sightLine.rearY + (this.p.sightLine.rearY - this.p.sightLine.frontY) / (this.p.sightLine.frontX - this.p.sightLine.rearX) * 0.33 : this.p.sightY;
-    const hip = { x: 0.125, y: -0.128, z: -0.37, rx: 0.03, ry: 0.07, rz: 0.03 };
-    const ads = { x: 0, y: -sightY + 0.0011, z: -0.33, rx: 0, ry: 0, rz: 0 }; // +1.1 mm: POA = top of the front sight
+    const sightY = this.p.sightLine ? this.p.sightLine.rearY + (this.p.sightLine.rearY - this.p.sightLine.frontY) / (this.p.sightLine.frontX - this.p.sightLine.rearX) * 0.35 : this.p.sightY;
+    const hip = { x: 0.09, y: -0.115, z: -0.32, rx: 0.03, ry: 0.05, rz: 0.035 };
+    const ads = { x: 0, y: -sightY + 0.0011, z: -0.35, rx: 0, ry: 0, rz: 0 }; // +1.1 mm: POA = top of the front sight
     const spr = sprint && !this.inspect ? 1 : 0;
     this._spr = (this._spr || 0) + (spr - (this._spr || 0)) * Math.min(1, dt * 6);
     const insp = { x: 0.018 * st.strip, y: -0.005 - 0.008 * st.strip, z: -this.inspectZoom - 0.05 * st.strip, rx: 0, ry: 0, rz: 0 }; // back off as parts spread

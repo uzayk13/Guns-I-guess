@@ -39,12 +39,12 @@ export class Targets {
     this._mover();
     this._propTable();
     this._panel();
-    this.resetProps();
+    this.resetProps(true);
     this._loadScans();
     // player blockers for the downrange furniture
     const T = this.propTable;
     world.colliders.push(
-      { x0: 1.1, x1: 1.3, z0: -0.4, z1: -0.2 },                                   // panel post
+      { x0: 0.88, x1: 1.08, z0: -0.42, z1: -0.22 },                               // panel post
       { x0: T.x - T.w / 2, x1: T.x + T.w / 2, z0: T.z - T.d / 2, z1: T.z + T.d / 2 }, // prop table
       { x0: 4.3, x1: 6.7, z0: -10.2, z1: -9.8 },                                  // popper rack
       { x0: -10.6, x1: -7.4, z0: -15.3, z1: -14.7 }, { x0: 8.7, x1: 11.3, z0: -25.3, z1: -24.7 }); // gong frames
@@ -391,7 +391,7 @@ export class Targets {
     };
     this.props = [];
   }
-  resetProps() {
+  resetProps(silent = false) {
     for (const p of this.props) { if (p.body) this.phys.remove(p.body); this.root.remove(p.mesh); const i = this.hittables.indexOf(p.mesh); if (i >= 0) this.hittables.splice(i, 1); }
     this.props = [];
     const T = this.propTable;
@@ -401,22 +401,22 @@ export class Targets {
       const z = T.z + (i % 2 ? 0.12 : -0.1);
       this._spawnProp(kind, x, z, i);
     });
-    this._event('toast', 'Props reset');
+    if (!silent) this._event('toast', 'Props reset');
   }
   // CC0 scans for bottles (4 wine bottle types), tin cans, and sandbag stacks; swapped in once decoded
   _loadScans() {
     const bake = (v, centerY) => { const p = v.parts[0]; const g = p.geometry.clone(); g.applyMatrix4(p.matrix); g.computeBoundingBox(); const h = g.boundingBox.max.y; if (centerY) g.translate(0, -h / 2, 0); return { geo: g, mat: p.material, h }; };
     Promise.all([modelVariants('wine_bottles_01'), modelVariants('can_rusted'), modelVariants('compost_bags')]).then(([bottles, cans, bags]) => {
       this.scan = { bottles: bottles.map((v) => bake(v, false)), can: bake(cans[0], true) };
-      // shrink the 0.33 m wine bottles slightly so they read like beer/soda bottles on the table
-      this.resetProps();
+      this.resetProps(true);
       const stack = bags.reduce((a, b) => ((b.box.max.x - b.box.min.x) > (a.box.max.x - a.box.min.x) ? b : a));
       const sb = bake(stack, false);
       for (const T of this.popups) {
         const berm = T.g.children.find((c) => c.isGroup && c.children.length && c.children[0].geometry === this._bagGeo);
         if (!berm) continue;
         for (const c of [...berm.children]) { berm.remove(c); const i = this.hittables.indexOf(c); if (i >= 0) this.hittables.splice(i, 1); }
-        const m = new THREE.Mesh(sb.geo, sb.mat); m.scale.setScalar(0.55); m.castShadow = m.receiveShadow = true; m.userData.surface = 'sand';
+        const bagMat = this._bagScanMat || (this._bagScanMat = sb.mat.clone()); bagMat.color.set(0xb79f78);
+        const m = new THREE.Mesh(sb.geo, bagMat); m.scale.setScalar(0.55); m.castShadow = m.receiveShadow = true; m.userData.surface = 'sand';
         berm.add(m); this.hittables.push(m);
       }
     }).catch((e) => console.error('model failed (targets)', e));
@@ -478,7 +478,7 @@ export class Targets {
   // ---------------------------------------------------------------- control panel + display
   _panel() {
     const g = this.panel = new THREE.Group();
-    g.position.set(1.2, 0, -0.3);
+    g.position.set(0.98, 0, -0.32);
     g.lookAt(0, 0, 0.9);
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), this.m.frame); post.position.y = 0.5; g.add(post);
     const head = new THREE.Group(); head.position.y = 1.08; head.rotation.x = -0.75; g.add(head);
@@ -501,7 +501,7 @@ export class Targets {
       const bx = -0.15 + col * 0.15, by = -0.04 - row * 0.068;
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.016, 20), new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.4, emissive: colors[i], emissiveIntensity: 0.06 }));
       cap.rotation.x = Math.PI / 2; cap.position.set(bx - 0.04, by, 0.04); head.add(cap);
-      const lt = (() => { const [lc, l] = makeCanvas(256, 64); l.fillStyle = '#d9d6cc'; l.font = 'bold 30px Arial'; l.textAlign = 'left'; l.textBaseline = 'middle'; l.fillText(label, 4, 34); const t = new THREE.CanvasTexture(lc); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+      const lt = (() => { const [lc, l] = makeCanvas(512, 128); l.fillStyle = '#efece2'; l.font = 'bold 66px "DIN Condensed", Bahnschrift, "Arial Narrow", Arial'; l.textAlign = 'left'; l.textBaseline = 'middle'; l.fillText(label, 6, 70); const t = new THREE.CanvasTexture(lc); t.colorSpace = THREE.SRGBColorSpace; return t; })();
       const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.0225), new THREE.MeshBasicMaterial({ map: lt, transparent: true }));
       lab.position.set(bx + 0.025, by, 0.0365); head.add(lab);
       // generous invisible hit box for interaction

@@ -83,7 +83,7 @@ function rangeMask(x, z) {
 
 // ---------------------------------------------------------------- time of day presets
 export const TOD = [
-  { name: 'Noon', hdri: hdrNoon, elev: 64, az: 25, sun: 0xfff4e2, sunI: 3.4, hemiSky: 0xc4d8f0, hemiGround: 0xcaa57c, hemiI: 0.22, env: 0.6, exposure: 0.95,
+  { name: 'Noon', hdri: hdrNoon, elev: 64, az: 25, sun: 0xfff4e2, sunI: 3.4, hemiSky: 0xa9c4e8, hemiGround: 0xbfa07c, hemiI: 0.34, env: 0.75, exposure: 0.95,
     fog: 0xd7d2c8, fogNear: 120, fogFar: 2200, sky: { turbidity: 6, rayleigh: 1.1, mieCoefficient: 0.004, mieDirectionalG: 0.8, cloudCoverage: 0.25 }, flood: 0 },
   { name: 'Golden hour', hdri: hdrGolden, elev: 8.5, az: 62, sun: 0xffaa62, sunI: 2.8, hemiSky: 0x9fb2d4, hemiGround: 0xb27e55, hemiI: 0.25, env: 0.6, exposure: 1.0,
     fog: 0xe2b48c, fogNear: 90, fogFar: 1800, sky: { turbidity: 7, rayleigh: 2.2, mieCoefficient: 0.003, mieDirectionalG: 0.78, cloudCoverage: 0.35 }, flood: 0 },
@@ -161,15 +161,27 @@ export class World {
     this.floods = [];
     const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, 7, 8);
     const headGeo = new THREE.BoxGeometry(0.7, 0.4, 0.25);
-    for (const [x, z, tx, tz] of [[-9, 2.5, -4, -25], [9, 2.5, 4, -25], [-27, -32, -5, -55], [27, -32, 5, -55]]) {
-      const pole = new THREE.Mesh(poleGeo, this.mats.steelPost); pole.position.set(x, 3.5, z);
-      const head = new THREE.Mesh(headGeo, this.mats.lamp); head.position.set(x, 7, z); head.lookAt(tx, 0, tz);
-      this._add(pole, { surface: 'metal', collider: { x0: x - 0.15, x1: x + 0.15, z0: z - 0.15, z1: z + 0.15 } });
-      this._add(head, { surface: 'metal' });
-      const L = new THREE.SpotLight(0xfff0d6, 0, 95, 0.62, 0.55, 1.3);
-      L.position.set(x, 6.9, z); L.target.position.set(tx, 0, tz);
+    // lamp glare sprites (additive, only at dusk)
+    const glareTex = (() => { const [c, g] = makeCanvas(128, 128); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.12, 'rgba(255,235,200,0.85)'); gr.addColorStop(0.4, 'rgba(255,210,150,0.18)'); gr.addColorStop(1, 'rgba(255,200,140,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    this.glares = [];
+    this.roofLight = new THREE.PointLight(0xffe2b8, 0, 13, 1.2); this.roofLight.position.set(0, 1.4, 0.6); this.scene.add(this.roofLight);
+    // [x, z, height, target x, target z, pole?]  — the firing-line pair sits on the scanned floor floodlight units
+    for (const [x, z, h, tx, tz, pole] of [[-11.5, 4.6, 1.55, -4, -25, false], [11.5, 4.6, 1.55, 4, -25, false], [-27, -32, 6.9, -5, -55, true], [27, -32, 6.9, 5, -55, true]]) {
+      if (pole) {
+        const p = new THREE.Mesh(poleGeo, this.mats.steelPost); p.position.set(x, 3.5, z);
+        const head = new THREE.Mesh(headGeo, this.mats.lamp); head.position.set(x, 7, z); head.lookAt(tx, 0, tz);
+        this._add(p, { surface: 'metal', collider: { x0: x - 0.15, x1: x + 0.15, z0: z - 0.15, z1: z + 0.15 } });
+        this._add(head, { surface: 'metal' });
+      }
+      const L = new THREE.SpotLight(0xfff0d6, 0, 95, pole ? 0.62 : 0.5, 0.9, 1.3);
+      L.position.set(x, h, z); L.target.position.set(tx, 0, tz);
       this.scene.add(L, L.target);
       this.floods.push(L);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+      s.position.set(x, h + 0.05, z).add(new THREE.Vector3(tx - x, 0, tz - z).normalize().multiplyScalar(0.3)); s.scale.setScalar(pole ? 3.2 : 2.2); s.layers.set(2);
+      this.scene.add(s); this.glares.push(s);
     }
   }
 
@@ -223,6 +235,10 @@ export class World {
     this.renderer.toneMappingExposure = t.exposure;
     for (const f of this.floods) f.intensity = t.flood ? 260 : 0;
     this.mats.lamp.emissiveIntensity = t.flood ? 6 : 0;
+    for (const g of this.glares || []) g.material.opacity = t.flood ? 0.85 : 0;
+    // bounce light off the sunlit sand under the shade roof (and the work light at dusk)
+    this.roofLight.color.set(t.flood ? 0xffe2b8 : 0xffe6c8); this.roofLight.intensity = t.flood ? 7 : this.todIndex === 1 ? 5 : 6.5;
+    if (this.mountTint) this.mountTint.value = t.flood ? 0.4 : this.todIndex === 1 ? 0.85 : 1;
     if (this.onTimeOfDay) this.onTimeOfDay(t);
     return t;
   }
@@ -244,7 +260,7 @@ export class World {
     }
     geo.setAttribute('aMask', new THREE.BufferAttribute(mask, 1));
     geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ map: tex(gravelDiff, { srgb: true }), normalMap: tex(gravelNor), roughnessMap: tex(gravelArm), roughness: 1, color: 0xdccdb9 });
+    const mat = new THREE.MeshStandardMaterial({ map: tex(gravelDiff, { srgb: true }), normalMap: tex(gravelNor), roughnessMap: tex(gravelArm), roughness: 1, color: 0xcfc6b8 });
     mat.normalScale.set(0.9, 0.9);
     const sandMap = tex(sandDiff, { srgb: true });
     mat.onBeforeCompile = (sh) => {
@@ -261,7 +277,7 @@ export class World {
           float macro = texture2D(sandMap, ruv * 0.0093 + 0.3).g;
           vec4 tC = mix(sC * vec4(1.05, 0.98, 0.92, 1.0), gC, vMask);
           tC.rgb *= 0.72 + 0.55 * macro;
-          tC.rgb = mix(vec3(dot(tC.rgb, vec3(0.3, 0.59, 0.11))), tC.rgb, 0.72);
+          tC.rgb = mix(vec3(dot(tC.rgb, vec3(0.3, 0.59, 0.11))), tC.rgb, 0.62);
           diffuseColor *= tC;`);
     };
     const terrain = this.terrain = new THREE.Mesh(geo, mat);
@@ -272,10 +288,10 @@ export class World {
 
   _mountains() {
     // distant ring of mesas & ridges, hazed by fog
-    const segA = 720, rings = 40;
+    const segA = 1200, rings = 40;
     const pos = [], idx = [], col = [];
     const r = rng(11);
-    const c0 = new THREE.Color(0x9a6c4c), c1 = new THREE.Color(0x8d8a96);
+    const c0 = new THREE.Color(0x6f5e50), c1 = new THREE.Color(0x7f8798);
     for (let j = 0; j <= rings; j++) for (let i = 0; i <= segA; i++) {
       const a = (i / segA) * Math.PI * 2;
       const rad = 480 + j * (1250 / rings);
@@ -300,12 +316,12 @@ export class World {
     g.setIndex(idx); g.computeVertexNormals();
     // aerial perspective: distant terrain fades into the haze colour of the time of day
     const mm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-    this.haze = { value: new THREE.Color(0xd7d2c8) };
+    this.haze = { value: new THREE.Color(0xd7d2c8) }; this.mountTint = { value: 1 };
     mm.onBeforeCompile = (sh) => {
-      sh.uniforms.hazeColor = this.haze;
+      sh.uniforms.hazeColor = this.haze; sh.uniforms.mountTint = this.mountTint;
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 hazeColor;')
-        .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor, clamp(1.0 - exp(-vFogDepth * 0.0011), 0.0, 0.82));\n#include <fog_fragment>');
+        .replace('#include <common>', '#include <common>\nuniform vec3 hazeColor; uniform float mountTint;')
+        .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mountTint; gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor, clamp(1.0 - exp(-vFogDepth * 0.0011), 0.0, 0.82));\n#include <fog_fragment>');
     };
     const m = new THREE.Mesh(g, mm);
     this.root.add(m);
@@ -319,8 +335,8 @@ export class World {
     const roof = new THREE.Group();
     const ironM = M.iron.clone(); ironM.map = tex(ironDiff, { srgb: true }); ironM.map.repeat.set(4, 2);
     ironM.normalMap = tex(ironNor); ironM.normalMap.repeat.set(4, 2);
-    ironM.side = THREE.DoubleSide; ironM.color.set(0xd9d4cc); ironM.metalness = 0.6; ironM.roughness = 0.55; ironM.envMapIntensity = 0.35;
-    ironM.map.anisotropy = ironM.normalMap.anisotropy = 16; ironM.map.repeat.set(10, 2); ironM.normalMap.repeat.set(10, 2);
+    ironM.side = THREE.DoubleSide; ironM.color.set(0xd9d4cc); ironM.metalness = 0.45; ironM.roughness = 0.68; ironM.envMapIntensity = 0.18; ironM.color.set(0x6f6b66); ironM.roughness = 0.8; ironM.normalScale.set(0.6, 0.6);
+    ironM.map.anisotropy = ironM.normalMap.anisotropy = 16; ironM.map.repeat.set(4, 1); ironM.normalMap.repeat.set(4, 1); ironM.normalScale.set(0.3, 0.3);
     const sheet = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.03, roofD), ironM);
     sheet.position.set(0, 3.15, 2.6); sheet.rotation.x = -0.07; roof.add(sheet);
     for (const x of [-7, -2.4, 2.4, 7]) for (const z of [0.0, 5.2]) {
@@ -330,7 +346,8 @@ export class World {
     }
     for (const z of [0.0, 5.2]) { const beam = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.16, 0.1), M.steelPost); beam.position.set(0, z < 1 ? 3.3 : 2.93, z); roof.add(beam); }
     // concrete pad under the shade
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(roofW + 1, 0.06, 7.2), new THREE.MeshStandardMaterial({ color: 0xb8ad9c, roughness: 0.95 }));
+    const padMap = tex(gravelDiff, { srgb: true }); padMap.repeat.set(5, 2.4); const padRough = tex(gravelArm); padRough.repeat.set(5, 2.4);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(roofW + 1, 0.06, 7.2), new THREE.MeshStandardMaterial({ color: 0x9d9486, map: padMap, roughnessMap: padRough, roughness: 1 }));
     pad.position.set(0, 0.0, 2.3); pad.userData.surface = 'concrete'; roof.add(pad);
     this._add(roof, { surface: 'metal' });
     // shooting benches
@@ -338,6 +355,7 @@ export class World {
     // side partitions between lanes (wood)
     for (const x of [-1.6, 1.6]) {
       const pm = M.planks.clone(); pm.map = tex(plankDiff, { srgb: true }); pm.map.repeat.set(0.6, 1.1); pm.normalMap = tex(plankNor); pm.normalMap.repeat.set(0.6, 1.1);
+      pm.color.set(0xc4b49c);
       const part = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.0, 1.2), pm);
       part.position.set(x, 1.0, 0.25);
       this._add(part, { surface: 'wood' });
@@ -349,7 +367,7 @@ export class World {
     const top = new THREE.Mesh(new THREE.BoxGeometry(BENCH.w, 0.06, BENCH.d), M.planks2);
     top.position.set(0, BENCH.h - 0.03, 0); g.add(top);
     const legG = new THREE.BoxGeometry(0.08, BENCH.h - 0.06, 0.08);
-    for (const lx of [-0.7, 0.7]) for (const lz of [-0.3, 0.3]) { const l = new THREE.Mesh(legG, M.post); l.position.set(lx, (BENCH.h - 0.06) / 2, lz); g.add(l); }
+    for (const lx of [-0.7, 0.7]) for (const lz of [-0.3, 0.3]) { const l = new THREE.Mesh(legG, M.planks); l.position.set(lx, (BENCH.h - 0.06) / 2, lz); g.add(l); }
     const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.03, 0.6), M.planks2); shelf.position.y = 0.25; g.add(shelf);
     // rubber mat on the bench
     const mat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.008, 0.4), new THREE.MeshStandardMaterial({ color: 0x4a443d, roughness: 0.85 }));
@@ -429,9 +447,12 @@ export class World {
     const M = this.mats;
     // shipping container (procedural, corrugated texture)
     const cont = new THREE.Group();
-    const contMat = M.iron.clone(); contMat.color.set(0x9a4a2e); contMat.map = tex(ironDiff, { srgb: true }); contMat.map.repeat.set(3, 1);
+    const contMat = M.iron.clone(); contMat.color.set(0xa65a38); contMat.envMapIntensity = 0.5; contMat.map = tex(ironDiff, { srgb: true }); contMat.map.repeat.set(12, 1); contMat.normalMap = tex(ironNor); contMat.normalMap.repeat.set(12, 1);
     const body = new THREE.Mesh(new THREE.BoxGeometry(6.06, 2.59, 2.44), contMat); body.position.y = 1.295; cont.add(body);
     const door = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.4, 2.3), M.rust); door.position.set(3.04, 1.3, 0); cont.add(door);
+    const barM = M.steelPost;
+    for (const dz of [-0.85, -0.35, 0.35, 0.85]) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.45, 8), barM); bar.position.set(3.08, 1.3, dz); cont.add(bar); }
+    for (const sx of [-1, 1]) for (const sy of [0.09, 2.5]) for (const sz of [-1, 1]) { const cc = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), M.rust); cc.position.set(sx * 2.97, sy, sz * 1.16); cont.add(cc); }
     cont.position.set(-20, 0, 9); cont.rotation.y = 0.25;
     this._add(cont, { surface: 'metal', collider: { x0: -23.2, x1: -16.8, z0: 6.9, z1: 11.1 } });
     // water tank on a stand
@@ -497,7 +518,7 @@ export class World {
         if (opts.hit !== false) g.traverse((o) => { if (o.isMesh) this.hittables.push(o); });
       });
     }).catch((err) => console.error('model failed', name, err));
-    const boulders = (n, near) => Array.from({ length: n }, () => { const [x, z] = r() < 0.4 ? onBerm() : outside(near, 260); return [x, z, 0.5 + Math.pow(r(), 2) * 2.2, 0.2, 0.3]; });
+    const boulders = (n, near) => Array.from({ length: n }, () => { const [x, z] = r() < 0.4 ? onBerm() : outside(near, 260); return [x, z, 0.5 + Math.pow(r(), 2) * 2.2, 0.33, 0.3]; });
     add('namaqualand_boulder_02', boulders(28, 38), 'rock');
     add('namaqualand_boulder_04', boulders(22, 45), 'rock');
     add('namaqualand_boulder_05', boulders(30, 36), 'rock');
@@ -521,7 +542,7 @@ export class World {
     const blades = [], cols = [];
     const base = new THREE.Color(0x4f4230), tip = new THREE.Color(0x9c8858);
     for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 + r() * 0.5, lean = 0.3 + r() * 0.45, h = 0.12 + r() * 0.22, w = 0.006 + r() * 0.005;
+      const a = (i / 18) * Math.PI * 2 + r() * 0.5, lean = 0.3 + r() * 0.45, h = 0.12 + r() * 0.22, w = 0.012 + r() * 0.008;
       const dx = Math.cos(a), dz = Math.sin(a), px = -dz * w, pz = dx * w, ox = dx * 0.03, oz = dz * 0.03;
       const tx = ox + dx * h * lean, tz = oz + dz * h * lean;
       blades.push(ox - px, 0, oz - pz, ox + px, 0, oz + pz, tx, h, tz);
@@ -530,7 +551,7 @@ export class World {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(blades, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    g.computeVertexNormals();
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(blades.length / 3).fill(0).flatMap(() => [0, 1, 0]), 3)); // up normals: no black backlit blades
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
     const wind = this.grassWind = { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, amp: { value: 0.5 } };
     mat.onBeforeCompile = (sh) => {
@@ -541,13 +562,13 @@ export class World {
           float sway = (sin(gTime * 2.3 + ip.x * 0.7 + ip.z * 0.5) * 0.6 + 0.4) * gAmp * position.y * position.y * 1.6;
           transformed.xz += gDir * sway;`);
     };
-    const N = 3200, inst = new THREE.InstancedMesh(g, mat, N);
+    const N = 2200, inst = new THREE.InstancedMesh(g, mat, N);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     let n = 0;
     while (n < N) {
       let x, z;
       const k = r();
-      if (k < 0.25) { x = (r() < 0.5 ? -1 : 1) * (17 + r() * 13); z = 14 - r() * 76; }
+      if (k < 0.25) { x = (r() < 0.5 ? -1 : 1) * (29 + r() * 8); z = 14 - r() * 76; }
       else if (k < 0.32) { x = (r() - 0.5) * 34; z = 6 + r() * 12; }
       else { const a = r() * Math.PI * 2, d = 30 + Math.pow(r(), 1.5) * 110; x = Math.sin(a) * d; z = Math.cos(a) * d - 22; if (Math.abs(x) < 29 && z > -61 && z < 16) continue; }
       q.setFromAxisAngle(up, r() * 6.283); sv.setScalar(0.7 + r() * 0.9); pv.set(x, groundHeight(x, z) - 0.01, z);

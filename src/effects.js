@@ -3,6 +3,7 @@ import { Body } from './phys.js';
 import { flashTexture, radialTexture, holeTexture } from './textures.js';
 import { makeCartridge, makeLooseMagazine } from './pistol.js';
 
+const _m4 = new THREE.Matrix4(), _mi = new THREE.Matrix4();
 export const FX_LAYER = 2; // excluded from the AO pass
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _n = new THREE.Vector3();
 
@@ -110,7 +111,9 @@ export class Effects {
     const obj = hit.object;
     const m = new THREE.Mesh(this.holeGeo, kind === 'mark' ? this.markMat : this.holeMat);
     m.renderOrder = 2;
-    const n = _n.copy(hit.face ? hit.face.normal : new THREE.Vector3(0, 0, 1)).transformDirection(obj.matrixWorld).normalize();
+    const nm = _m4.copy(obj.matrixWorld);
+    if (obj.isInstancedMesh && hit.instanceId != null) { obj.getMatrixAt(hit.instanceId, _mi); nm.multiply(_mi); }
+    const n = _n.copy(hit.face ? hit.face.normal : new THREE.Vector3(0, 0, 1)).transformDirection(nm).normalize();
     const p = _v.copy(hit.point).addScaledVector(n, 0.0015);
     m.position.copy(p);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);

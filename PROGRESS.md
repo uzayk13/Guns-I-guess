@@ -1,5 +1,13 @@
 # Progress
 
+## Graphics & QA round 2
+- Reviewer loop round 2 → 15 fixes: darker woven tactical gloves with knuckle pads + cuff straps, wrinkled sleeves; natural hip
+  pose; slide no longer reads navy; mountains recoloured + smoother, dimmed at dusk/golden; desaturated ground; grass with
+  correct lighting off the range floor; softer noon shadows; textured concrete pad; lighter lane partitions; container
+  with locking bars + corner castings; soft-edged floodlight pools + lamp glare; bounce light under the shade roof;
+  bullet holes oriented correctly on scanned rocks; readable panel labels; consistent double-feed instructions.
+- A second trigger press during the slide cycle is buffered (fires as soon as the trigger resets) — caught by the e2e test.
+
 ## Graphics & QA round 1 (after owner asked for "GTA / CS level")
 - **Automatic QA workflow**: `npm run qa` = build → `test/play.mjs` (20 real-input checks) → `test/qa.mjs` (12 fixed views,
   auto-flags console errors, blank / over- / under-exposed frames, fps < 50; writes `test/out/qa/report.md` + `sheet.png`).

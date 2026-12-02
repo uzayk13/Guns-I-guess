@@ -2,7 +2,7 @@
 // everything else gets a surface effect (dust, splinters, sparks, cactus pulp…).
 import * as THREE from 'three';
 
-const _n = new THREE.Vector3();
+const _n = new THREE.Vector3(), _m = new THREE.Matrix4(), _mi = new THREE.Matrix4();
 let splinterGeo = null, splinterMat = null, pulpMat = null, pulpGeo = null;
 
 export function findHandler(obj) {
@@ -18,8 +18,9 @@ export function bulletImpact(hit, dir, { fx, audio, listener }) {
   const fn = findHandler(hit.object);
   if (fn) { fn(hit, dir); return surfaceOf(hit.object); }
   const surf = surfaceOf(hit.object);
-  const n = hit.face ? _n.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize() : _n.set(0, 1, 0);
-  if (hit.object.isInstancedMesh && hit.face) n.copy(hit.face.normal); // instanced: approximate
+  const nm = _m.copy(hit.object.matrixWorld);
+  if (hit.object.isInstancedMesh && hit.instanceId != null) { hit.object.getMatrixAt(hit.instanceId, _mi); nm.multiply(_mi); }
+  const n = hit.face ? _n.copy(hit.face.normal).transformDirection(nm).normalize() : _n.set(0, 1, 0);
   const d = listener ? hit.point.distanceTo(listener) : 10;
   switch (surf) {
     case 'wood': {

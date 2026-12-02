@@ -77,7 +77,7 @@ export function makeGunMaterials() {
   const common = { map: t.map, normalMap: t.normalMap, roughnessMap: t.orm, metalnessMap: t.orm, metalness: 1, roughness: 1 };
   return {
     // nitrided steel slide: a thin clearcoat gives the oily sheen of a real slide
-    slide: new THREE.MeshPhysicalMaterial({ ...common, clearcoat: 0.35, clearcoatRoughness: 0.45, envMapIntensity: 1.15 }),
+    slide: new THREE.MeshPhysicalMaterial({ ...common, clearcoat: 0.18, clearcoatRoughness: 0.5, envMapIntensity: 0.65 }),
     frame: new THREE.MeshPhysicalMaterial({ ...common, roughness: 1.05, sheen: 0.15, sheenRoughness: 0.8, sheenColor: new THREE.Color(0x303030) }),
     metal: new THREE.MeshPhysicalMaterial({ ...common, clearcoat: 0.2, clearcoatRoughness: 0.3, envMapIntensity: 1.25 }),
     mag: new THREE.MeshPhysicalMaterial({ ...common }),

@@ -226,6 +226,23 @@ export function flashTexture() {
   return t;
 }
 
+// woven glove fabric: tangent-space normal map from a procedural weave height field
+export function fabricNormalTexture() {
+  const N = 256, [c, g] = makeCanvas(N, N), img = g.createImageData(N, N);
+  const H = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const wx = Math.sin((x / N) * Math.PI * 2 * 48), wy = Math.sin((y / N) * Math.PI * 2 * 48);
+    H[y * N + x] = 0.5 + 0.22 * (((x >> 2) + (y >> 2)) % 2 ? wx : wy) + 0.18 * (vnoise(x / 9, y / 9, N / 9) - 0.5) + 0.1 * (vnoise(x / 2.5, y / 2.5, N / 2.5) - 0.5);
+  }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = H[y * N + ((x + 1) % N)] - H[y * N + ((x - 1 + N) % N)], dy = H[((y + 1) % N) * N + x] - H[((y - 1 + N) % N) * N + x];
+    const nx = -dx * 3, ny = -dy * 3, nz = 1, l = Math.hypot(nx, ny, nz), i = (y * N + x) * 4;
+    img.data[i] = (nx / l * 0.5 + 0.5) * 255; img.data[i + 1] = (ny / l * 0.5 + 0.5) * 255; img.data[i + 2] = (nz / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return toTex(c, false);
+}
+
 export function holeTexture() {
   const N = 64;
   const [c, g] = makeCanvas(N, N);
