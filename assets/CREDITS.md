@@ -5,6 +5,7 @@ All assets are free. Licenses checked on the source pages.
 | File | Asset | Source | License |
 |---|---|---|---|
 | `glock/*` | "Military free Glock pistol" 3D model + PBR textures (trademark text removed from textures by `tools/clean_textures.py`) | https://www.cgtrader.com/free-3d-models/military/gun/military-free-glock-pistol | CGTrader Royalty Free (free download) |
+| `hands/left.glb`, `hands/right.glb` | WebXR **generic-hand** skinned meshes (25 joints), posed by our own FK in `src/fphands.js` | https://github.com/immersive-web/webxr-input-profiles (npm `@webxr-input-profiles/assets`) | MIT © Amazon — see `hands/LICENSE-webxr-input-profiles.md` |
 | `ph/hdri/noon.hdr` | Poly Haven HDRI **goegap** (1K) | https://polyhaven.com/a/goegap | CC0 |
 | `ph/hdri/golden.hdr` | Poly Haven HDRI **rogland_sunset** (1K) | https://polyhaven.com/a/rogland_sunset | CC0 |
 | `ph/hdri/dusk.hdr` | Poly Haven HDRI **klippad_dawn_1** (1K) | https://polyhaven.com/a/klippad_dawn_1 | CC0 |

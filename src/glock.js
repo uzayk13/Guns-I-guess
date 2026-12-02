@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { createPistol, makeMaterials, GRIP_ANGLE } from './pistol.js';
 import { buildHands } from './hands.js';
+import { createFPHands } from './fphands.js';
 import fbxBytes from '../assets/glock/Glock17.fbx';
 import baseURL from '../assets/glock/web/base.jpg';
 import normalURL from '../assets/glock/web/normal.jpg';
@@ -213,11 +214,18 @@ function skinRealistic(p, mats) {
   while (I.magRounds.length < 2) I.magRounds.push(new THREE.Object3D());
 
   // ---- gloved hands fitted to this frame
+  // anatomical gloved hands (async); the procedural hands stay as the fallback until/unless they load
   for (const c of [...I.hands.children]) I.hands.remove(c);
-  const hands = buildHands();
-  I.hands.add(hands.group);
-  p.handRig = hands;
-  p.hooks.push(() => hands.update());
+  const fallback = buildHands();
+  I.hands.add(fallback.group);
+  p.handRig = fallback;
+  p.hooks.push(() => p.handRig.update());
+  createFPHands(I.model || p.model).then((rig) => {
+    I.hands.remove(fallback.group);
+    I.hands.add(rig.group);
+    rig.state.trigger = fallback.state.trigger; rig.state.supportOff = fallback.state.supportOff;
+    p.handRig = rig;
+  }).catch((e) => console.warn('anatomical hands failed, keeping procedural ones', e));
 
   // ---- sights / ADS
   // eye on the line through the rear notch top and front sight top; use the front sight top as the sight line

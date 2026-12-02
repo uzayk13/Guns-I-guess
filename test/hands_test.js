@@ -1,0 +1,24 @@
+import * as THREE from 'three';
+import { loadHands, FINGERS } from '../src/fphands.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8e959c);
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.DirectionalLight(0xffffff, 2).translateX(1).translateY(2).translateZ(2));
+scene.add(new THREE.AxesHelper(0.1));
+const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.005, 10);
+const v = (q.get('v') || '0.4,0,0').split(',').map(Number); cam.position.set(...v); cam.lookAt(0.02, -0.02, 0);
+loadHands().then(({ right }) => {
+  window.H = right;
+  scene.add(right.root);
+  const c = +(q.get('c') || 0), ax = (q.get('ax') || '1,0,0').split(',').map(Number);
+  right.flexAxis.set(...ax);
+  const curl = {}; for (const f of FINGERS) curl[f] = [0, c, c, c];
+  right.setPose({ curl });
+  right.root.updateMatrixWorld(true);
+  console.log('index tip', right.jointPos('index-finger-tip').toArray().map((x) => x.toFixed(3)), 'middle prox', right.jointPos('middle-finger-phalanx-proximal').toArray().map((x) => x.toFixed(3)), 'wrist', right.jointPos('wrist').toArray().map((x) => x.toFixed(3)));
+  r.render(scene, cam);
+});

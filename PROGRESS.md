@@ -1,5 +1,11 @@
 # Progress
 
+## Hands upgrade
+- **Anatomical gloved hands**: WebXR generic-hand skinned meshes (MIT), 25 joints each, posed with our own forward
+  kinematics into a real thumbs-forward two-hand grip (high grip, index indexed along the frame, support fingers over the
+  strong hand). Trigger finger blends onto the trigger when aiming/firing; support hand comes off during mag work.
+  Glove cuffs + wrinkled sleeves angle down to the shoulders. Procedural hands remain as fallback.
+
 ## Graphics & QA round 3
 - Mountains: procedural rock strata + gullies, slope colouring, lower near ridges, gentler haze.
 - Range floor: 1.3 m gravel tile de-tiled with a rotated second sample, stronger normals, 600 scanned pebbles.
