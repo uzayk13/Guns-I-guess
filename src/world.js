@@ -5,6 +5,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { loadModel, modelVariants, instance } from './assets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { fbm, vnoise, rng, labelTexture, makeCanvas, fabricNormalTexture } from './textures.js';
 
 import hdrNoon from '../assets/ph/hdri/noon.hdr';
@@ -353,7 +354,10 @@ export class World {
     ironM.normalMap = tex(ironNor); ironM.normalMap.repeat.set(4, 2);
     ironM.side = THREE.DoubleSide; ironM.color.set(0xd9d4cc); ironM.metalness = 0.45; ironM.roughness = 0.68; ironM.envMapIntensity = 0.18; ironM.color.set(0x55514c); ironM.roughness = 0.8; ironM.normalScale.set(0.6, 0.6);
     ironM.map.anisotropy = ironM.normalMap.anisotropy = 16; ironM.map.repeat.set(1.5, 1); ironM.normalMap.repeat.set(1.5, 1); ironM.normalScale.set(0.2, 0.2);
-    const sheet = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.03, roofD), ironM);
+    const sg = new THREE.PlaneGeometry(roofW, roofD, 800, 2); sg.rotateX(-Math.PI / 2); // real corrugations: 76 mm pitch, 9 mm deep
+    { const pp = sg.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, Math.sin(pp.getX(i) / 0.076 * Math.PI * 2) * 0.009); sg.computeVertexNormals(); }
+    ironM.normalScale.set(0.15, 0.15);
+    const sheet = new THREE.Mesh(sg, ironM);
     sheet.position.set(0, 3.15, 2.6); sheet.rotation.x = -0.07; roof.add(sheet);
     for (const x of [-7, -2.4, 2.4, 7]) for (const z of [0.0, 5.2]) {
       const h = z < 1 ? 3.35 : 2.98;
@@ -378,13 +382,22 @@ export class World {
     }
   }
 
-  _bench(x) {
+  _bench(x) { // shooting bench: separate bevelled top planks with gaps, 2x4 legs, cross braces, lower shelf
     const M = this.mats, g = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.BoxGeometry(BENCH.w, 0.06, BENCH.d), M.planks2);
-    top.position.set(0, BENCH.h - 0.03, 0); g.add(top);
-    const legG = new THREE.BoxGeometry(0.08, BENCH.h - 0.06, 0.08);
-    for (const lx of [-0.7, 0.7]) for (const lz of [-0.3, 0.3]) { const l = new THREE.Mesh(legG, M.planks); l.position.set(lx, (BENCH.h - 0.06) / 2, lz); g.add(l); }
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.03, 0.6), M.planks2); shelf.position.y = 0.25; g.add(shelf);
+    const plankG = (len, w, t) => new RoundedBoxGeometry(len, t, w, 2, 0.004);
+    const nP = 5, gap = 0.006, pw = (BENCH.d - gap * (nP - 1)) / nP;
+    for (let i = 0; i < nP; i++) {
+      const p = new THREE.Mesh(plankG(BENCH.w, pw, 0.045), M.planks);
+      p.position.set((i % 2 ? 0.004 : -0.003), BENCH.h - 0.0225, -BENCH.d / 2 + pw / 2 + i * (pw + gap)); p.rotation.y = (i - 2) * 0.002; g.add(p);
+    }
+    for (const sz of [-1, 1]) { const ap = new THREE.Mesh(plankG(BENCH.w - 0.04, 0.045, 0.09), M.planks); ap.position.set(0, BENCH.h - 0.09, sz * (BENCH.d / 2 - 0.06)); g.add(ap); } // aprons
+    const legH = BENCH.h - 0.045, legG = new RoundedBoxGeometry(0.089, legH, 0.038, 2, 0.003);
+    for (const lx of [-0.68, 0.68]) for (const lz of [-0.28, 0.28]) { const l = new THREE.Mesh(legG, M.planks); l.position.set(lx, legH / 2, lz); g.add(l); }
+    for (const lx of [-0.68, 0.68]) { // side braces
+      const br = new THREE.Mesh(plankG(0.56, 0.038, 0.089), M.planks); br.rotation.y = Math.PI / 2; br.position.set(lx, 0.32, 0); g.add(br);
+      const dg = new THREE.Mesh(plankG(0.7, 0.03, 0.07), M.planks); dg.rotation.set(0, Math.PI / 2, 0.95); dg.position.set(lx + 0.05, 0.58, 0); g.add(dg);
+    }
+    for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(plankG(1.4, 0.13, 0.025), M.planks); s.position.set(0, 0.36, -0.22 + i * 0.145); g.add(s); } // shelf slats
     // rubber mat on the bench
     if (!this._matFab) { this._matFab = fabricNormalTexture(); this._matFab.repeat.set(8, 6); }
     const mat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.004, 0.4), new THREE.MeshStandardMaterial({ color: 0x2c2a27, roughness: 0.95, normalMap: this._matFab, normalScale: new THREE.Vector2(0.4, 0.4) }));
