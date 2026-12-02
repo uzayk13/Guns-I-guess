@@ -143,9 +143,14 @@ function m(geo, mat) { const o = new THREE.Mesh(geo, mat); o.castShadow = true; 
 
 // Creates the pistol. Returns the same interface as createPistol() plus { realistic: true }.
 export function createRealisticPistol(mats = makeMaterials()) {
-  const p = createPistol(mats);
-  let d;
-  try { d = parseFBX(); } catch (e) { console.warn('Realistic pistol failed, using procedural model:', e); return p; }
+  try { return skinRealistic(createPistol(mats), mats); } catch (e) {
+    console.warn('Realistic pistol failed, using procedural model:', e);
+    return createPistol(mats);
+  }
+}
+
+function skinRealistic(p, mats) {
+  const d = parseFBX();
   const gm = makeGunMaterials();
   const I = p.inner;
 

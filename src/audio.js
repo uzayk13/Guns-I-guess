@@ -46,7 +46,7 @@ export class AudioSys {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(f); f.connect(g); g.connect(dest || this.master);
     if (rev) { const rg = ctx.createGain(); rg.gain.value = rev; g.connect(rg); rg.connect(this.reverb); }
-    src.start(t0, Math.random() * 1.5); src.stop(t0 + dur + 0.05);
+    src.start(t0, Math.random() * Math.max(0, 2 - (dur + 0.05) * 1.25)); src.stop(t0 + dur + 0.05);
   }
 
   _tone({ freq = 440, freqEnd, dur = 0.2, type = 'sine', gain = 0.3, attack = 0.001, when = 0, rev = 0 }) {

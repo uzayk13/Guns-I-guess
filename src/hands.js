@@ -51,8 +51,8 @@ function pad(center, size, rotZ, rotY = 0) { // smooth rounded box (superellipso
 }
 
 export function buildHands() {
-  const glove = new THREE.MeshPhysicalMaterial({ color: 0x1e1c19, roughness: 0.68, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color(0x4a463f) });
-  const knuckle = new THREE.MeshStandardMaterial({ color: 0x1b1a18, roughness: 0.6 });
+  const glove = new THREE.MeshPhysicalMaterial({ color: 0x4a3f32, roughness: 0.8, sheen: 0.35, sheenRoughness: 0.7, sheenColor: new THREE.Color(0x8a7a62) });
+  const knuckle = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.55 });
   const sleeve = new THREE.MeshStandardMaterial({ color: 0x7c6d52, roughness: 0.95 });
   const group = new THREE.Group();
   const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; m.userData.cast = true; return m; };
@@ -68,7 +68,7 @@ export function buildHands() {
   // middle, ring, pinky wrap around the front strap
   [[-0.0665, 0.0088], [-0.0835, 0.0084], [-0.0995, 0.0076]].forEach(([y, r]) => {
     const f = front(y);
-    rParts.push(fingerGeo([V(f - 0.016, y, 0.024), V(f + 0.001, y, 0.021), V(f + 0.012, y - 0.001, 0.008), V(f + 0.011, y - 0.002, -0.008), V(f + 0.001, y - 0.002, -0.018)], r, r * 0.85));
+    rParts.push(fingerGeo([V(f - 0.016, y, 0.024), V(f + 0.001, y, 0.021), V(f + 0.012, y - 0.001, 0.008), V(f + 0.011, y - 0.002, -0.008), V(f + 0.001, y - 0.002, -0.018)], r * 0.88, r * 0.75));
   });
   // thumb along the left side, pointing forward (rides on top of the support thumb)
   rParts.push(fingerGeo([V(back(-0.04) - 0.006, -0.042, -0.004), V(back(-0.04) + 0.008, -0.04, -0.019), V(0.038, -0.035, -0.0215), V(0.062, -0.032, -0.0205)], 0.0098, 0.0085));
@@ -78,12 +78,13 @@ export function buildHands() {
   const idxB = fingerGeo([V(front(-0.06) - 0.012, -0.058, 0.023), V(0.066, -0.052, 0.021), V(0.081, -0.047, 0.011), V(0.0835, -0.045, -0.001)], 0.0086, 0.0078, 20);
   const idx = mk(idxA.clone(), glove); right.add(idx);
   const ia = idxA.attributes.position.array, ib = idxB.attributes.position.array;
+  const na = idxA.attributes.normal.array, nb = idxB.attributes.normal.array;
   // knuckle guard on the back of the strong hand
   right.add(mk(pad(V(front(-0.08) + 0.004, -0.083, 0.03), [0.016, 0.05, 0.008], GRIP_ROT), knuckle));
   // wrist + forearm + sleeve back toward the shooter
   const rw = V(back(-0.09) - 0.012, -0.096, 0.016);
   right.add(mk(limb(rw, V(-0.06, -0.12, 0.04), 0.027, 0.03), glove));
-  right.add(mk(limb(V(-0.06, -0.12, 0.04), V(-0.27, -0.33, 0.12), 0.035, 0.042), sleeve));
+  right.add(mk(limb(V(-0.06, -0.12, 0.04), V(-0.45, -0.6, 0.2), 0.035, 0.048), sleeve));
 
   // ---------------- left (support) hand
   const support = new THREE.Group(); group.add(support);
@@ -93,14 +94,14 @@ export function buildHands() {
   // fingers wrap the front over the strong hand's fingers
   [[-0.0675, 0.0086], [-0.0835, 0.0086], [-0.0985, 0.0082], [-0.1115, 0.0072]].forEach(([y, r]) => {
     const f = front(y);
-    sParts.push(fingerGeo([V(f - 0.012, y, -0.031), V(f + 0.012, y, -0.025), V(f + 0.024, y - 0.001, -0.01), V(f + 0.024, y - 0.002, 0.008), V(f + 0.014, y - 0.002, 0.024)], r, r * 0.85));
+    sParts.push(fingerGeo([V(f - 0.012, y, -0.031), V(f + 0.012, y, -0.025), V(f + 0.024, y - 0.001, -0.01), V(f + 0.024, y - 0.002, 0.008), V(f + 0.014, y - 0.002, 0.024)], r * 0.88, r * 0.75));
   });
   // support thumb forward along the frame under the slide
   sParts.push(fingerGeo([V((front(-0.06) + back(-0.06)) / 2, -0.058, -0.031), V(0.058, -0.048, -0.0245), V(0.088, -0.0445, -0.0215), V(0.109, -0.043, -0.0205)], 0.0098, 0.0086));
   support.add(mk(mergeGeometries(sParts), glove));
   const lw = V(back(-0.1) + 0.004, -0.106, -0.03);
   support.add(mk(limb(lw, V(-0.05, -0.13, -0.06), 0.027, 0.03), glove));
-  support.add(mk(limb(V(-0.05, -0.13, -0.06), V(-0.25, -0.34, -0.2), 0.035, 0.042), sleeve));
+  support.add(mk(limb(V(-0.05, -0.13, -0.06), V(-0.43, -0.6, -0.24), 0.035, 0.048), sleeve));
 
   const state = { trigger: 0, supportOff: 0 };
   const posAttr = idx.geometry.attributes.position;
@@ -109,8 +110,9 @@ export function buildHands() {
     const t = state.trigger;
     if (Math.abs(t - lastT) > 0.002) {
       lastT = t;
-      for (let i = 0; i < ia.length; i++) posAttr.array[i] = ia[i] + (ib[i] - ia[i]) * t;
-      posAttr.needsUpdate = true; idx.geometry.computeVertexNormals();
+      const nAttr = idx.geometry.attributes.normal;
+      for (let i = 0; i < ia.length; i++) { posAttr.array[i] = ia[i] + (ib[i] - ia[i]) * t; nAttr.array[i] = na[i] + (nb[i] - na[i]) * t; }
+      posAttr.needsUpdate = true; nAttr.needsUpdate = true;
     }
     const o = state.supportOff;
     support.position.set(-0.05 * o, -0.07 * o, -0.05 * o);

@@ -9,7 +9,7 @@ const CSS = `
 #hm{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;opacity:0;transition:opacity .15s}
 #hm:before,#hm:after{content:"";position:absolute;left:10px;top:-2px;width:2px;height:26px;background:#fff;transform:rotate(45deg);box-shadow:0 0 3px #000}
 #hm:after{transform:rotate(-45deg)}#hm.steel:before,#hm.steel:after{background:#ffd27a}
-#ammo{position:absolute;right:34px;bottom:28px;text-align:right}
+#ammo{position:absolute;right:20px;bottom:16px;text-align:right;padding:10px 14px 10px 40px;background:linear-gradient(90deg,rgba(10,9,8,0),rgba(10,9,8,.55) 35%);border-radius:0 8px 8px 0}
 #ammo .n{font-size:46px;font-weight:700;letter-spacing:1px;font-variant-numeric:tabular-nums}
 #ammo .n small{font-size:26px;opacity:.75;font-weight:600}
 #ammo .cap{font-size:11px;letter-spacing:3px;opacity:.6;margin-top:-4px}
@@ -18,6 +18,7 @@ const CSS = `
 #ammo .pips b.e{background:rgba(255,255,255,.18)}
 #status{position:absolute;right:34px;bottom:118px;font-size:13px;letter-spacing:1px;text-align:right;opacity:0;transition:opacity .3s}
 #status.malf{color:#ff7a5c;font-weight:700}
+#malf{position:absolute;right:20px;bottom:142px;font-size:14px;letter-spacing:1px;text-align:right;color:#ff7a5c;font-weight:700;max-width:420px}
 #toasts{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
 #toasts div{background:rgba(18,16,14,.62);padding:7px 14px;border-radius:6px;font-size:14px;backdrop-filter:blur(4px);transition:opacity .4s,transform .4s}
 #pops{position:absolute;left:50%;top:50%}
@@ -50,6 +51,7 @@ export class HUD {
       <div id="pops"></div>
       <div id="ammo" class="shadow"><div class="n">17 <small>+ 1</small></div><div class="cap">9×19 · STRIKER</div><div class="pips"></div></div>
       <div id="status" class="shadow"></div>
+      <div id="malf" class="shadow"></div>
       <div id="toasts"></div>
       <div id="drill" class="shadow"></div>
       <div id="prompt"></div>
@@ -89,6 +91,7 @@ export class HUD {
     s.textContent = text; s.classList.toggle('malf', malf); s.style.opacity = text ? 1 : 0;
     clearTimeout(this._st); if (text && !malf) this._st = setTimeout(() => { s.style.opacity = 0; }, 2200);
   }
+  malf(text) { if (this._last.malf === text) return; this._last.malf = text; this.$('#malf').textContent = text; }
   toast(text, ms = 2600) {
     const box = this.$('#toasts');
     if (box.lastChild && box.lastChild.textContent === text) return;
@@ -116,7 +119,9 @@ export class HUD {
     const el = this.$('#drill');
     if (!d) { el.style.display = 'none'; return; }
     el.style.display = 'block';
-    el.innerHTML = `${d.time.toFixed(2)}<small>${d.done ? d.summary : d.text}</small>`;
+    const html = `${d.time.toFixed(2)}<small>${d.done ? d.summary : d.text}</small>`;
+    if (this._last.drill === html) return; this._last.drill = html;
+    el.innerHTML = html;
     clearTimeout(this._dr); if (d.done) this._dr = setTimeout(() => { el.style.display = 'none'; }, 6000);
   }
   prompt(label) {

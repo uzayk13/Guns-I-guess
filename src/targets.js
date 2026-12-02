@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Body } from './phys.js';
 import { bullseyeTarget, silhouetteTexture, canLabelTexture, makeCanvas, rng } from './textures.js';
 import { BENCH, groundHeight } from './world.js';
+import { modelVariants } from './assets.js';
 
 const PAPER_DISTS = [5, 7, 10, 15, 25];
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -39,6 +40,14 @@ export class Targets {
     this._propTable();
     this._panel();
     this.resetProps();
+    this._loadScans();
+    // player blockers for the downrange furniture
+    const T = this.propTable;
+    world.colliders.push(
+      { x0: 1.1, x1: 1.3, z0: -0.4, z1: -0.2 },                                   // panel post
+      { x0: T.x - T.w / 2, x1: T.x + T.w / 2, z0: T.z - T.d / 2, z1: T.z + T.d / 2 }, // prop table
+      { x0: 4.3, x1: 6.7, z0: -10.2, z1: -9.8 },                                  // popper rack
+      { x0: -10.6, x1: -7.4, z0: -15.3, z1: -14.7 }, { x0: 8.7, x1: 11.3, z0: -25.3, z1: -24.7 }); // gong frames
   }
 
   _reg(mesh, hitFn, surface) {
@@ -394,10 +403,30 @@ export class Targets {
     });
     this._event('toast', 'Props reset');
   }
+  // CC0 scans for bottles (4 wine bottle types), tin cans, and sandbag stacks; swapped in once decoded
+  _loadScans() {
+    const bake = (v, centerY) => { const p = v.parts[0]; const g = p.geometry.clone(); g.applyMatrix4(p.matrix); g.computeBoundingBox(); const h = g.boundingBox.max.y; if (centerY) g.translate(0, -h / 2, 0); return { geo: g, mat: p.material, h }; };
+    Promise.all([modelVariants('wine_bottles_01'), modelVariants('can_rusted'), modelVariants('compost_bags')]).then(([bottles, cans, bags]) => {
+      this.scan = { bottles: bottles.map((v) => bake(v, false)), can: bake(cans[0], true) };
+      // shrink the 0.33 m wine bottles slightly so they read like beer/soda bottles on the table
+      this.resetProps();
+      const stack = bags.reduce((a, b) => ((b.box.max.x - b.box.min.x) > (a.box.max.x - a.box.min.x) ? b : a));
+      const sb = bake(stack, false);
+      for (const T of this.popups) {
+        const berm = T.g.children.find((c) => c.isGroup && c.children.length && c.children[0].geometry === this._bagGeo);
+        if (!berm) continue;
+        for (const c of [...berm.children]) { berm.remove(c); const i = this.hittables.indexOf(c); if (i >= 0) this.hittables.splice(i, 1); }
+        const m = new THREE.Mesh(sb.geo, sb.mat); m.scale.setScalar(0.55); m.castShadow = m.receiveShadow = true; m.userData.surface = 'sand';
+        berm.add(m); this.hittables.push(m);
+      }
+    }).catch((e) => console.error('model failed (targets)', e));
+  }
   _spawnProp(kind, x, z, i) {
     const T = this.propTable;
     let mesh, radius, y;
-    if (kind === 'bottle') { mesh = new THREE.Mesh(this.geo.bottle, this.mats.bottles[i % 3]); radius = 0.036; y = T.h; }
+    if (kind === 'bottle' && this.scan) { const b = this.scan.bottles[i % this.scan.bottles.length]; mesh = new THREE.Mesh(b.geo, b.mat); mesh.scale.setScalar(0.85); radius = 0.036; y = T.h; }
+    else if (kind === 'can' && this.scan) { mesh = new THREE.Mesh(this.scan.can.geo, this.scan.can.mat); mesh.scale.setScalar(0.85); radius = 0.05; y = T.h + this.scan.can.h * 0.85 / 2; }
+    else if (kind === 'bottle') { mesh = new THREE.Mesh(this.geo.bottle, this.mats.bottles[i % 3]); radius = 0.036; y = T.h; }
     else if (kind === 'can') { mesh = new THREE.Mesh(this.geo.can, this.mats.cans[i % 4]); radius = 0.035; y = T.h + 0.061; }
     else { mesh = new THREE.Mesh(this.geo.melon, this.mats.melon); radius = 0.12; y = T.h + 0.116; }
     mesh.position.set(x, y, z); mesh.rotation.y = Math.random() * 6;
@@ -436,7 +465,7 @@ export class Targets {
       this.fx.hole(hit, 0.008);
       this.audio.can(d);
       if (!P.body) {
-        P.body = new Body(P.mesh, { radius: 0.035, restitution: 0.35, friction: 0.5, layFlat: v3(0, 1, 0), drag: 0.1 });
+        P.body = new Body(P.mesh, { radius: this.scan ? 0.05 : 0.035, restitution: 0.35, friction: 0.5, layFlat: v3(0, 1, 0), drag: 0.1 });
         P.body.onImpact = (sp) => this.audio.can(this.dist(P.mesh.position) + 3);
         this.phys.add(P.body);
       }

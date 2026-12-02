@@ -1,5 +1,23 @@
 # Progress
 
+## Graphics & QA round 1 (after owner asked for "GTA / CS level")
+- **Automatic QA workflow**: `npm run qa` = build → `test/play.mjs` (20 real-input checks) → `test/qa.mjs` (12 fixed views,
+  auto-flags console errors, blank / over- / under-exposed frames, fps < 50; writes `test/out/qa/report.md` + `sheet.png`).
+  Project agent `.claude/agents/qa-reviewer.md` runs it and returns ranked visual + code defects; the main session fixes and loops.
+- **25 CC0 photo-scanned models** (Poly Haven) via a new pipeline `tools/pack_models.mjs` (simplify + WebP + meshopt, ~6 MB total):
+  Namaqualand boulders, rock clusters, stone scatter, sand rocks, Didelta shrubs, dry branches, quiver trees, dead trunks;
+  props: concrete road barriers, crates, tyres, jerrycans, propane, generators, floor floodlights, utility box, cardboard;
+  target props: scanned wine bottles and rusted tins on the prop table, scanned bag stacks at the pop-ups.
+  Procedural blob rocks and saguaros removed (they clashed with the Namaqualand setting).
+- 3200 wind-swayed dry grass tufts; aerial-perspective haze on the mountains (+ a nearer ridge layer, softer peaks).
+- AgX tone mapping + a display grade pass (contrast, saturation, split-tone, vignette, grain); less double-counted ambient at noon.
+- Bench mat no longer a black hole, roof metal toned down, floor-standing lane partitions, chalk lane ticks, coyote gloves.
+- **Full code review from scratch → 20 fixes**: no per-shot terrain raycast hitch (height-field ray march), racking with an
+  empty mag locks the slide (like a real Glock), double feed binds the mag until the slide is locked, inspect/strip fully
+  blocks gun actions, trigger finger stays smooth, no shader recompiles after particle lulls, decal cap, alt-tab/pointer-lock
+  error releases keys, audio suspends on pause, malfunction hint has its own line, colliders for downrange furniture,
+  paper scoring counts line-touching holes, safer fallback if the pistol model fails.
+
 ## Phase 6 — Test + polish ✅
 - **Code-review pass** (13 fixes): props shootable again after RESET PROPS, drill timer no longer driven by stray
   timeouts (cancel/restart safe, last hit ends the drill instantly), drills/physics freeze while paused, actions wait

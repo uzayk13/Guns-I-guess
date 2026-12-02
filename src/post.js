@@ -6,6 +6,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 export class Post {
   constructor(renderer, scene, camera, vmScene, vmCamera, { ao = true, bloom = true, smaa = true } = {}) {
@@ -38,6 +39,23 @@ export class Post {
     this.smaa.enabled = smaa;
     composer.addPass(this.smaa);
     composer.addPass(new OutputPass());
+    // display-space grade: contrast, saturation, cool shadows / warm highlights, vignette, fine grain
+    this.grade = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, time: { value: 0 }, contrast: { value: 1.1 }, saturation: { value: 0.94 }, vignette: { value: 0.22 }, grain: { value: 0.022 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float time, contrast, saturation, vignette, grain; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+        void main(){
+          vec3 c = texture2D(tDiffuse, vUv).rgb;
+          float l = dot(c, vec3(0.2126,0.7152,0.0722));
+          c = mix(vec3(l), c, saturation);
+          c = (c - 0.5) * contrast + 0.5;
+          c += mix(vec3(-0.012,-0.004,0.012), vec3(0.018,0.008,-0.012), smoothstep(0.2,0.8,l));
+          vec2 d = vUv - 0.5; c *= 1.0 - vignette * smoothstep(0.25, 0.85, dot(d,d) * 2.2);
+          c += (h(vUv * 1000.0 + time) - 0.5) * grain;
+          gl_FragColor = vec4(clamp(c,0.0,1.0), 1.0);
+        }` });
+    composer.addPass(this.grade);
   }
   setQuality({ ao, bloom, smaa }) {
     if (ao !== undefined) this.ao.enabled = ao;
@@ -45,5 +63,5 @@ export class Post {
     if (smaa !== undefined) this.smaa.enabled = smaa;
   }
   setSize(w, h) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
-  render(dt) { this.composer.render(dt); }
+  render(dt) { this.grade.uniforms.time.value = (this.grade.uniforms.time.value + dt) % 100; this.composer.render(dt); }
 }

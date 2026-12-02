@@ -24,7 +24,7 @@ const qual = () => QUALITY[settings.shadows] || QUALITY.high;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, qual().pr));
 renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.AgXToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 
@@ -88,7 +88,7 @@ const PARTS = ['Frame (polymer) + trigger group', 'Slide (+ sights, extractor)',
 weapon.onEvent = (type, d) => {
   if (type === 'toast') hud.toast(d);
   else if (type === 'status') hud.status(d);
-  else if (type === 'malfunction') hud.status(weapon._malfHint(), true);
+  else if (type === 'malfunction') hud.malf(weapon._malfHint());
   else if (type === 'shot') {
     muzzleLight.position.copy(d.pos); muzzleLight.intensity = world.tod.flood ? 60 : 25;
     const fwd = camera.getWorldDirection(new THREE.Vector3());
@@ -102,7 +102,9 @@ const ray = new THREE.Raycaster();
 weapon.onShot = (origin, dir) => {
   ray.set(origin, dir); ray.far = 600; ray.near = 0.1;
   const hits = ray.intersectObjects(hitList(), false);
-  const h = hits.find((x) => x.object.visible !== false);
+  let h = hits.find((x) => x.object.visible !== false);
+  const g = world.raycastGround(origin, dir, h ? h.distance : 600);
+  if (g && (!h || g.distance < h.distance)) h = g;
   if (!h) return;
   // the bullet arrives ~d/360 s later: keep the hit point in the target's local space so holes stay on moving targets
   const local = h.object.worldToLocal(h.point.clone());
@@ -139,6 +141,7 @@ function startPlay() {
     vmCamera.fov = 55; vmCamera.updateProjectionMatrix();
   }
   mode = 'play';
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   menuShadow.visible = false;
   menu.hide(); hud.show(true); hud.help(false);
   if (canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } }
@@ -148,8 +151,12 @@ function pause() {
   mode = 'pause';
   menu.show('pause'); hud.show(false);
   weapon.setAim(false); weapon.setTrigger(false); weapon.vHeld = 0; weapon.vLocked = false;
+  if (audio.ctx) audio.ctx.suspend();
   for (const k in player.keys) player.keys[k] = false;
 }
+function releaseInputs() { for (const k in player.keys) player.keys[k] = false; weapon.setAim(false); weapon.setTrigger(false); weapon.vHeld = 0; }
+addEventListener('blur', releaseInputs);
+document.addEventListener('pointerlockerror', () => { if (mode === 'play' && !q.get('nolock')) pause(); });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'play' && !q.get('nolock')) pause(); });
 
 // ---------------------------------------------------------------- input
@@ -253,8 +260,7 @@ function frame() {
     weapon.update(dt, pin);
     hud.ammo(weapon.mag ? weapon.mag.count : null, weapon.chamber === 'live');
     hud.crosshair(weapon.ads < 0.3 && weapon.inspectAmt < 0.3, Math.min(14, player.speed * 3));
-    if (!weapon.malf && hud._malfShown) { hud.status(''); hud._malfShown = false; }
-    if (weapon.malf && !hud._malfShown) { hud.status(weapon._malfHint(), true); hud._malfShown = true; }
+    hud.malf(weapon.malf ? weapon._malfHint() : '');
     const b = weapon.inspect ? null : lookAtButton();
     hud.prompt(b ? b.object.userData.label : null);
   } else {

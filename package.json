@@ -8,7 +8,8 @@
     "viewer": "esbuild tools/viewer.js --bundle --minify --loader:.fbx=binary --loader:.jpg=dataurl --loader:.hdr=binary --loader:.glb=binary --loader:.png=dataurl --outfile=viewer.js",
     "preview": "esbuild test/pistol_test.js --bundle --loader:.fbx=binary --loader:.jpg=dataurl --loader:.hdr=binary --loader:.glb=binary --loader:.png=dataurl --outfile=pistol-preview.js",
     "all": "npm run -s build && npm run -s viewer && npm run -s preview",
-    "check": "zsh test/check.sh"
+    "check": "zsh test/check.sh",
+    "qa": "npm run -s build && node test/play.mjs && node test/qa.mjs"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +20,11 @@
     "three-bvh-csg": "^0.0.19"
   },
   "devDependencies": {
-    "playwright-core": "^1.65.2"
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "playwright-core": "^1.65.2",
+    "sharp": "^0.35.6"
   }
 }

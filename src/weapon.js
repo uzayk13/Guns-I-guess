@@ -51,6 +51,7 @@ export class Weapon {
     this.syncVisual();
   }
 
+  get blocked() { return this.inspectAmt > 0.05 || this.p.state.strip > 0.001; } // inspecting / (dis)assembled
   get busy() { return !!this.cur || this.queue.length > 0 || this.slideCycle >= 0; }
   get roundsTotal() { return (this.mag ? this.mag.count : 0) + (this.chamber === 'live' ? 1 : 0); }
   _event(t, d) { this.onEvent(t, d); }
@@ -114,7 +115,7 @@ export class Weapon {
 
   // ------------------------------------------------------------ input actions
   fire(playerVel) {
-    if (this.inspectAmt > 0.05 || this.time - this.lastFire < 0.085) return;
+    if (this.blocked || this.time - this.lastFire < 0.085) return;
     if (this.busy) return;
     this.lastFire = this.time;
     this.trigger = 1;
@@ -165,14 +166,14 @@ export class Weapon {
   }
 
   // V pressed (tap) — decided on release so "hold V" can lock the slide
-  rackDown() { this.vHeld = 0.0001; this.vLocked = false; }
+  rackDown() { if (this.blocked) return; this.vHeld = 0.0001; this.vLocked = false; }
   rackUp() {
     const held = this.vHeld; this.vHeld = 0;
     if (this.vLocked || held <= 0) return;
     this.rack();
   }
   rack() {
-    if (this.busy || this.inspectAmt > 0.05) return;
+    if (this.busy || this.blocked) return;
     const st = this.p.state;
     if (this.slideLocked && this.malf === 'doubleFeed') { this.toast('Still jammed — strip the magazine first (X)'); return; }
     if (this.slideLocked) { // slide release (thumb the slide stop)
@@ -201,18 +202,22 @@ export class Weapon {
         if (this.malf === 'doubleFeed') { this._eject(false); this._eject(false); this.chamber = 'empty'; }
         else if (this.chamber === 'live') { this._eject(false); this.chamber = 'empty'; }
         this.malf = null; this.syncVisual();
+        this._lockOnRack = !!(this.mag && this.mag.count === 0); // empty mag: follower lifts the slide stop
       }),
       this._wait(0.04),
-      this._step(0.055, (k) => { st.slide = lerp(SLIDE_TRAVEL, 0, easeOut(k)); }, () => this.audio.slideForward(), () => {
-        this._feed(); this.striker = true; this.syncVisual();
-        this._event('status', this.chamber === 'live' ? 'Round chambered' : 'Chamber empty');
-      }),
+      this._step(0.055, (k) => { st.slide = lerp(SLIDE_TRAVEL, this._lockOnRack ? SLIDE_LOCK : 0, easeOut(k)); if (this._lockOnRack) st.slideStop = k; },
+        () => (this._lockOnRack ? this.audio.slideLock() : this.audio.slideForward()), () => {
+          this.striker = true;
+          if (this._lockOnRack) { this.slideLocked = true; this._event('status', 'Empty mag — slide locked back'); }
+          else { this._feed(); this._event('status', this.chamber === 'live' ? 'Round chambered' : 'Chamber empty'); }
+          this.syncVisual();
+        }),
       this._pose(0.18, {}),
     ]);
   }
   _lockSlide() { // hold V: pull the slide back and push the slide stop up
     const st = this.p.state;
-    if (this.busy) return;
+    if (this.busy || this.blocked) return;
     this.vLocked = true;
     this._seq([
       this._pose(0.13, { rz: -0.55, rx: 0.18, ry: 0.15, x: -0.02, y: 0.01 }),
@@ -229,7 +234,8 @@ export class Weapon {
   }
 
   dropMag() {
-    if (this.busy || !this.mag || this.inspectAmt > 0.05) return;
+    if (this.busy || !this.mag || this.blocked) return;
+    if (this.malf === 'doubleFeed' && !this.slideLocked) { this.toast('The magazine is bound by the jam — lock the slide back first (hold V)'); return; }
     const st = this.p.state;
     const dropped = this.mag;
     this._seq([
@@ -253,7 +259,8 @@ export class Weapon {
   }
 
   reload() {
-    if (this.busy || this.inspectAmt > 0.05) return;
+    if (this.busy || this.blocked) return;
+    if (this.malf === 'doubleFeed' && !this.slideLocked) { this.toast('Clear the double feed first: hold V, then X'); return; }
     if (this.mag && this.mag.count === MAG_CAPACITY) { this.toast('Magazine already full'); return; }
     const st = this.p.state;
     const hadMag = !!this.mag;
@@ -266,12 +273,14 @@ export class Weapon {
       this._pose(0.2, {}),
     ];
     this._seq(s);
-    if (this.slideLocked) this.queue.push(this._do(() => this.toast('Slide locked — release with V')));
-    else if (this.chamber !== 'live' && !this.malf) this.queue.push(this._do(() => this.toast('Chamber empty — rack (V)')));
+    this.queue.push(this._do(() => {
+      if (this.slideLocked) this.toast('Slide locked — release with V');
+      else if (this.chamber !== 'live' && !this.malf) this.toast('Chamber empty — rack (V)');
+    }));
   }
 
   chamberCheck() {
-    if (this.busy || this.inspectAmt > 0.05) return;
+    if (this.busy || this.blocked) return;
     const st = this.p.state;
     if (this.slideLocked) { this.toast('Chamber: ' + (this.chamber === 'live' ? 'LOADED' : 'EMPTY') + ' (slide open)'); return; }
     let base = 0;
@@ -285,7 +294,7 @@ export class Weapon {
     ]);
   }
   magCheck() {
-    if (this.busy || this.inspectAmt > 0.05) return;
+    if (this.busy || this.blocked) return;
     if (!this.mag) { this.toast('No magazine inserted'); return; }
     const st = this.p.state;
     this._seq([
@@ -305,6 +314,7 @@ export class Weapon {
   }
   stripStep(d) {
     if (!this.inspect) return;
+    if (d > 0 && this.stripTarget === 0 && this.slideLocked) { this.toast('Release the slide first (F, then V)'); return; }
     if (d > 0 && this.stripTarget === 0 && (this.mag || this.chamber === 'live' || this.malf)) {
       this.toast('Unload first: drop the mag (X) and clear the chamber (V)');
       return;

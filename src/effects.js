@@ -33,6 +33,10 @@ export class Effects {
     this.flash.add(this.flashLight);
     this.flash.visible = false;
     this.flashTime = 0;
+    // keep-alive sprites so the particle shader programs are never released and recompiled mid-game
+    for (const m of [new THREE.SpriteMaterial({ map: this.smokeTex, transparent: true, depthWrite: false, opacity: 0 }), new THREE.SpriteMaterial({ map: this.sparkTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 })]) {
+      const k = new THREE.Sprite(m); k.scale.setScalar(0.001); k.layers.set(FX_LAYER); k.frustumCulled = false; scene.add(k);
+    }
   }
 
   attachFlash(muzzleAnchor) { muzzleAnchor.add(this.flash); }
@@ -114,7 +118,7 @@ export class Effects {
     m.scale.setScalar(size * (0.85 + Math.random() * 0.3));
     obj.attach(m);
     this.decals.push(m);
-    if (this.decals.length > 400) { const old = this.decals.shift(); old.parent && old.parent.remove(old); }
+    if (this.decals.length > 160) { const old = this.decals.shift(); old.parent && old.parent.remove(old); }
     return m;
   }
 

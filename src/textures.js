@@ -129,7 +129,7 @@ export function bullseyeTarget() {
   const tex = toTex(c); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.repeat.set(1, 1);
   const score = (uv) => {
     const px = uv.x * W, py = (1 - uv.y) * H;
-    const d = Math.hypot(px - cx, py - cy);
+    const d = Math.max(0, Math.hypot(px - cx, py - cy) - 4.5); // a hole touching a line scores the higher ring
     if (d <= r10) return d <= 10 ? 10.1 : 10;
     const s = 10 - Math.ceil((d - r10) / step);
     return s >= 5 ? s : 0;
