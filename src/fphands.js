@@ -34,6 +34,7 @@ export class FPHand {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this._m = new THREE.Matrix4(); this._r = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3();
+    this._pool = {};
     this.flexAxis = new THREE.Vector3(-1, 0, 0); this.spreadAxis = new THREE.Vector3(0, 1, 0); // measured in joint space: flex = -X, abduction (toward index side) = +Y
   }
   // wrist: Matrix4 in this.root's space (we place the armature so that its wrist joint lands there)
@@ -45,7 +46,7 @@ export class FPHand {
       const s = SEGS[f], curl = (pose.curl && pose.curl[f]) || [], spread = (pose.spread && pose.spread[f]) || 0;
       let parent = wrist;
       s.forEach((n, i) => {
-        const m = new THREE.Matrix4().multiplyMatrices(parent, this.rel[n]);
+        const m = (this._pool[n] || (this._pool[n] = new THREE.Matrix4())).multiplyMatrices(parent, this.rel[n]);
         const a = curl[i] || 0;
         if (i === 1 && spread) m.multiply(this._r.makeRotationAxis(this.spreadAxis, spread));
         if (a) m.multiply(this._r.makeRotationAxis(this.flexAxis, a));
@@ -81,7 +82,7 @@ export class FPHand {
     const R = Mt.multiply(Mm.transpose());
     this.root.quaternion.setFromRotationMatrix(R);
     if (extraQ) this.root.quaternion.multiply(extraQ);
-    const mp = this.restPos('middle-finger-phalanx-proximal').applyQuaternion(this.root.quaternion);
+    const mp = this.restPos('middle-finger-phalanx-proximal').multiplyScalar(this.root.scale.x).applyQuaternion(this.root.quaternion);
     this.root.position.copy(knuckle).sub(mp);
   }
 }
@@ -97,9 +98,9 @@ import { fabricNormalTexture, vnoise } from './textures.js';
 const G = 24.5 * Math.PI / 180;
 const F = new THREE.Vector3(Math.cos(G), -Math.sin(G), 0), D = new THREE.Vector3(-Math.sin(G), -Math.cos(G), 0);
 const POSE = {
-  right: { knuckle: [0.05, -0.072, 0.03], curl: { 'middle-finger': [0, 1.3, 1.4, 0.5], 'ring-finger': [0, 1.3, 1.4, 0.5], 'pinky-finger': [0, 1.3, 1.4, 0.5], thumb: [0.55, 0.35, 0.15] }, thumbTwist: [0.3, 0, 0],
-    indexOff: [0, 0.05, 0.08, 0.05], indexOn: [0, 0.5, 0.8, 0.3], spreadOff: 0.45, spreadOn: 0.2, elbow: [-0.2, -0.3, 0.17] },
-  left: { knuckle: [0.062, -0.084, -0.036], curl: { 'index-finger': [0, 1.15, 1.2, 0.4], 'middle-finger': [0, 1.15, 1.2, 0.4], 'ring-finger': [0, 1.15, 1.2, 0.4], 'pinky-finger': [0, 1.15, 1.2, 0.4], thumb: [0.1, 0.05, 0.05] }, elbow: [-0.18, -0.31, -0.2] },
+  right: { knuckle: [0.046, -0.072, 0.024], curl: { 'middle-finger': [0, 1.45, 1.6, 0.75], 'ring-finger': [0, 1.45, 1.6, 0.75], 'pinky-finger': [0, 1.45, 1.6, 0.75], thumb: [0.45, 0.2, 0.05] }, thumbTwist: [0.3, 0, 0],
+    indexOff: [0, 0.05, 0.08, 0.05], indexOn: [0, 0.5, 0.8, 0.3], spreadOff: 0.45, spreadOn: 0.2, elbow: [-0.14, -0.34, 0.22] },
+  left: { knuckle: [0.062, -0.084, -0.036], curl: { 'index-finger': [0, 1.15, 1.2, 0.4], 'middle-finger': [0, 1.15, 1.2, 0.4], 'ring-finger': [0, 1.15, 1.2, 0.4], 'pinky-finger': [0, 1.15, 1.2, 0.4], thumb: [0.35, -0.1, 0.0] }, thumbTwist: [-0.25, 0, 0], elbow: [-0.12, -0.35, -0.24] },
 };
 
 function sleeveGeo(a, b, r0, r1) { // cloth tube with wrinkles bunched near the cuff
@@ -109,7 +110,7 @@ function sleeveGeo(a, b, r0, r1) { // cloth tube with wrinkles bunched near the 
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const u = v.y / len + 0.5, ang = Math.atan2(v.z, v.x);
-    const wr = 1 + 0.07 * Math.sin(u * 40 + Math.sin(ang * 3) * 2) * Math.exp(-u * 2.5) + 0.05 * (vnoise(ang * 2 + 3, u * 9) - 0.5);
+    const wr = 1 + 0.15 * Math.sin(u * 40 + Math.sin(ang * 3) * 2) * Math.exp(-u * 3) + 0.06 * Math.sin(ang * 4 + u * 3) + 0.05 * (vnoise(ang * 2 + 3, u * 9) - 0.5);
     p.setX(i, v.x * wr); p.setZ(i, v.z * wr);
   }
   g.computeVertexNormals(); g.translate(0, len / 2, 0);
@@ -119,30 +120,33 @@ function sleeveGeo(a, b, r0, r1) { // cloth tube with wrinkles bunched near the 
 
 export async function createFPHands(model) {
   const { right, left } = await loadHands();
-  const weave = fabricNormalTexture(); weave.repeat.set(10, 10);
-  const glove = new THREE.MeshPhysicalMaterial({ color: 0x24211d, roughness: 0.88, normalMap: weave, normalScale: new THREE.Vector2(0.9, 0.9), sheen: 0.15, sheenColor: new THREE.Color(0x3a342c), sheenRoughness: 0.7 });
+  const weave = fabricNormalTexture(); weave.repeat.set(36, 36);
+  const glove = new THREE.MeshPhysicalMaterial({ color: 0x2e2a25, roughness: 0.85, normalMap: weave, normalScale: new THREE.Vector2(0.3, 0.3), sheen: 0.15, sheenColor: new THREE.Color(0x3a342c), sheenRoughness: 0.7 });
   const cuffMat = new THREE.MeshStandardMaterial({ color: 0x1b1916, roughness: 0.85, normalMap: weave });
-  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x6e6350, roughness: 0.95, normalMap: weave, normalScale: new THREE.Vector2(0.35, 0.35), side: THREE.DoubleSide });
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x4f4838, roughness: 0.95, normalMap: weave, normalScale: new THREE.Vector2(0.25, 0.25), side: THREE.FrontSide });
   const group = new THREE.Group();
   const sides = {};
   for (const [name, hand] of [['right', right], ['left', left]]) {
     const P = POSE[name];
     const g = new THREE.Group(); group.add(g); g.add(hand.root);
     hand.mesh.material = glove;
+    hand.root.scale.setScalar(0.97);
     hand.place(F, D, new THREE.Vector3(0, 0, name === 'right' ? -1 : 1), new THREE.Vector3(...P.knuckle));
-    hand.root.scale.setScalar(1.04);
-    hand.setPose({ curl: P.curl, thumbTwist: P.thumbTwist });
+    hand.mesh.userData.cast = true;
+    hand.setPose({ curl: P.curl, thumbTwist: P.thumbTwist || [0, 0, 0] });
     // forearm: glove cuff over the open wrist, then the sleeve to the elbow
     model.add(group); model.updateMatrixWorld(true);
     const w = model.worldToLocal(hand.jointPos('wrist'));
     const elbow = w.clone().add(new THREE.Vector3(...P.elbow));
     const dir = elbow.clone().sub(w).normalize();
-    const cuffA = w.clone().addScaledVector(dir, -0.012), cuffB = w.clone().addScaledVector(dir, 0.07);
-    const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-    mk(new THREE.CylinderGeometry(0.031, 0.029, cuffA.distanceTo(cuffB), 20, 1, false).translate(0, cuffA.distanceTo(cuffB) / 2, 0)
-      .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)).translate(cuffA.x, cuffA.y, cuffA.z), cuffMat);
-    mk(sleeveGeo(w.clone().addScaledVector(dir, 0.055), elbow.clone().addScaledVector(dir, 0.25), 0.036, 0.05), sleeveMat);
-    sides[name] = { hand, g, P };
+    const cuffA = w.clone().addScaledVector(dir, 0.006), cuffB = w.clone().addScaledVector(dir, 0.075);
+    const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.userData.cast = true; g.add(m); return m; };
+    const qd = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    mk(new THREE.CylinderGeometry(0.027, 0.025, cuffA.distanceTo(cuffB), 22, 1, true).scale(1, 1, 0.78).translate(0, cuffA.distanceTo(cuffB) / 2, 0)
+      .applyQuaternion(qd).translate(cuffA.x, cuffA.y, cuffA.z), cuffMat);
+    mk(new THREE.TorusGeometry(0.026, 0.0022, 6, 22).rotateX(Math.PI / 2).scale(1, 1, 0.78).applyQuaternion(qd).translate(cuffA.x, cuffA.y, cuffA.z), cuffMat); // glove edge lip
+    mk(sleeveGeo(w.clone().addScaledVector(dir, 0.055), elbow.clone().addScaledVector(dir, 0.12), 0.036, 0.05), sleeveMat);
+    sides[name] = { hand, g, P, wrist: w.clone() };
   }
   const state = { trigger: 0, supportOff: 0 };
   let lastT = -1;
@@ -154,7 +158,9 @@ export async function createFPHands(model) {
       right.setPose({ curl: { ...P.curl, 'index-finger': idx }, spread: { 'index-finger': P.spreadOff + (P.spreadOn - P.spreadOff) * t }, thumbTwist: P.thumbTwist });
     }
     const o = state.supportOff, L = sides.left.g;
-    L.position.set(-0.05 * o, -0.08 * o, -0.06 * o); L.rotation.set(0.4 * o, 0, -0.25 * o);
+    const wq = sides.left.wrist; L.rotation.set(0.4 * o, 0, -0.25 * o);
+    const rw = wq.clone().applyEuler(L.rotation); // rotate about the wrist, then drop the hand away
+    L.position.set(wq.x - rw.x - 0.04 * o, wq.y - rw.y - 0.07 * o, wq.z - rw.z - 0.05 * o);
   }
   update();
   return { group, state, update };

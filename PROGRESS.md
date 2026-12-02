@@ -1,6 +1,9 @@
 # Progress
 
 ## Hands upgrade
+- Review round 4: ADS eye relief 0.48 m with forearms entering from the lower corners; hands visible at the hip;
+  tighter finger wrap, thumbs-forward on both hands, oval open glove cuffs with a lip, finer glove weave, olive wrinkled
+  sleeves; support hand pivots at the wrist during mag work. Detailed timber benches + real corrugated roof geometry.
 - **Anatomical gloved hands**: WebXR generic-hand skinned meshes (MIT), 25 joints each, posed with our own forward
   kinematics into a real thumbs-forward two-hand grip (high grip, index indexed along the frame, support fingers over the
   strong hand). Trigger finger blends onto the trigger when aiming/firing; support hand comes off during mag work.

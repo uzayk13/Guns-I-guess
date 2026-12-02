@@ -413,9 +413,9 @@ export class Weapon {
     this._camRecover = rec;
 
     // ---- compose viewmodel transform (vm camera space)
-    const sightY = this.p.sightLine ? this.p.sightLine.rearY + (this.p.sightLine.rearY - this.p.sightLine.frontY) / (this.p.sightLine.frontX - this.p.sightLine.rearX) * 0.35 : this.p.sightY;
-    const hip = { x: 0.09, y: -0.115, z: -0.32, rx: 0.03, ry: 0.05, rz: 0.035 };
-    const ads = { x: 0, y: -sightY + 0.0011, z: -0.35, rx: 0, ry: 0, rz: 0 }; // +1.1 mm: POA = top of the front sight
+    const sightY = this.p.sightLine ? this.p.sightLine.rearY + (this.p.sightLine.rearY - this.p.sightLine.frontY) / (this.p.sightLine.frontX - this.p.sightLine.rearX) * 0.48 : this.p.sightY;
+    const hip = { x: 0.075, y: -0.092, z: -0.34, rx: 0.03, ry: 0.08, rz: 0.06 };
+    const ads = { x: 0, y: -sightY + 0.0011, z: -0.48, rx: 0, ry: 0, rz: 0 }; // +1.1 mm: POA = top of the front sight
     const spr = sprint && !this.inspect ? 1 : 0;
     this._spr = (this._spr || 0) + (spr - (this._spr || 0)) * Math.min(1, dt * 6);
     const insp = { x: 0.018 * st.strip, y: -0.005 - 0.008 * st.strip, z: -this.inspectZoom - 0.05 * st.strip, rx: 0, ry: 0, rz: 0 }; // back off as parts spread
