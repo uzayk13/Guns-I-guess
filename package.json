@@ -4,8 +4,11 @@
   "description": "Desert gun range playground (Three.js)",
   "main": "index.js",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --outfile=game.js",
-    "preview": "esbuild test/pistol_test.js --bundle --outfile=pistol-preview.js"
+    "build": "esbuild src/main.js --bundle --minify --loader:.fbx=binary --loader:.jpg=dataurl --loader:.hdr=binary --loader:.png=dataurl --outfile=game.js",
+    "viewer": "esbuild tools/viewer.js --bundle --minify --loader:.fbx=binary --loader:.jpg=dataurl --loader:.hdr=binary --loader:.png=dataurl --outfile=viewer.js",
+    "preview": "esbuild test/pistol_test.js --bundle --loader:.fbx=binary --loader:.jpg=dataurl --loader:.hdr=binary --loader:.png=dataurl --outfile=pistol-preview.js",
+    "all": "npm run -s build && npm run -s viewer && npm run -s preview",
+    "check": "zsh test/check.sh"
   },
   "keywords": [],
   "author": "",
@@ -14,5 +17,8 @@
     "esbuild": "^0.28.2",
     "three": "^0.187.0",
     "three-bvh-csg": "^0.0.19"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
   }
 }

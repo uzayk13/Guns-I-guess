@@ -146,8 +146,8 @@ export class Effects {
     if (this.shells.length > 80) { const old = this.shells.shift(); this.scene.remove(old.obj); this.phys.remove(old); }
   }
 
-  dropMag(worldMatrix, rounds, inheritVel) {
-    const mag = makeLooseMagazine(this.mats, rounds);
+  dropMag(worldMatrix, rounds, inheritVel, factory = null) {
+    const mag = factory ? factory(rounds) : makeLooseMagazine(this.mats, rounds);
     worldMatrix.decompose(mag.position, mag.quaternion, _v);
     this.scene.add(mag);
     const b = new Body(mag, { radius: 0.016, restitution: 0.2, friction: 0.8, layFlat: new THREE.Vector3(0, 1, 0), life: 90 });

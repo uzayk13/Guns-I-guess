@@ -172,7 +172,8 @@ export function createPistol(mats = makeMaterials()) {
   const slideStop = new THREE.Group(); slideStop.position.set(0.060, -0.0185, -0.0138); frameG.add(slideStop); parts.slideStop = slideStop;
   { const l = mesh(new RoundedBoxGeometry(0.016, 0.0032, 0.0022, 1, 0.0007), mats.steel); l.position.x = -0.006; slideStop.add(l); }
   // takedown lever
-  const takedown = mesh(box(0.0045, 0.0065, 0.0292), mats.steel); takedown.position.set(0.1015, -0.0205, 0); frameG.add(takedown); parts.takedown = takedown;
+  const takedown = new THREE.Group(); takedown.position.set(0.1015, -0.0205, 0); frameG.add(takedown); parts.takedown = takedown;
+  takedown.add(mesh(box(0.0045, 0.0065, 0.0292), mats.steel));
   // magazine release button (left)
   const magRel = mesh(new RoundedBoxGeometry(0.007, 0.0095, 0.003, 1, 0.001), mats.polymer); magRel.position.set(0.0455, -0.0415, -0.0136); frameG.add(magRel);
 
@@ -285,6 +286,8 @@ export function createPistol(mats = makeMaterials()) {
     }
   }
   const magRest = magG.position.clone();
+  const rest = { slideStop: slideStop.position.clone(), takedown: takedown.position.clone(), spring: new THREE.Vector3() };
+  const hooks = [];
 
   // ---------------- HANDS (viewmodel only) ----------------
   const hands = new THREE.Group(); model.add(hands); parts.hands = hands;
@@ -369,15 +372,15 @@ export function createPistol(mats = makeMaterials()) {
     barrelPivot.rotation.z = tilt * 0.035;
     // spring
     const sp = lerpStrip('spring');
-    springG.position.set(sp.x, sp.y, sp.z);
+    springG.position.set(sp.x + rest.spring.x, sp.y + rest.spring.y, sp.z + rest.spring.z);
     const springLen = SPRING_LEN - slideBack;
     springCoil.scale.x = springLen / SPRING_LEN;
     // trigger
     trigger.rotation.z = -0.32 * Math.max(state.trigger, lerpStrip('trig'));
     // slide stop
-    slideStop.rotation.z = 0.14 * state.slideStop;
-    slideStop.position.y = -0.0185 + 0.0012 * state.slideStop;
-    takedown.position.y = -0.0205 - 0.0028 * lerpStrip('take');
+    slideStop.rotation.z = rest.slideStopAngle !== undefined ? rest.slideStopAngle * state.slideStop : 0.14 * state.slideStop;
+    slideStop.position.y = rest.slideStop.y + 0.0012 * state.slideStop;
+    takedown.position.y = rest.takedown.y - 0.0028 * lerpStrip('take');
     // mag
     const mo = lerpStrip('mag');
     magG.visible = state.magInserted;
@@ -390,6 +393,7 @@ export function createPistol(mats = makeMaterials()) {
     stovepipe.visible = state.stovepipe && !stripping;
     doubleFeed.visible = state.doubleFeed && !stripping;
     hands.visible = state.handsVisible && !stripping;
+    for (const h of hooks) h(state, stripping);
   }
   update();
 
@@ -399,7 +403,9 @@ export function createPistol(mats = makeMaterials()) {
   return {
     root, spin, model, parts, state, update, mats,
     anchors: { muzzle, ejectPort, mag: magG },
-    stripSteps: STRIP, center, inspectLight,
+    stripSteps: STRIP, center, inspectLight, sightY: SIGHT_Y, rest, hooks, realistic: false,
+    inner: { frameG, slideG, barrelG, barrelBody, springG, springCoil, trigger, slideStop, takedown, magG, magRounds, chambered, stovepipe, doubleFeed, hands, muzzle, ejectPort, magRest },
+    makeLooseMag: (rounds) => makeLooseMagazine(mats, rounds),
     magTop: MAG_TOP, magDir: MAG_DIR,
     setShadows(on) { root.traverse((o) => { if (o.isMesh) o.castShadow = on && o.userData.cast !== false; }); },
   };

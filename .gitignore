@@ -1,5 +1,6 @@
 node_modules/
 test/*.png
 test/pt.js
-.DS_Store
 test/out/
+test/*.bundle.js
+.DS_Store
