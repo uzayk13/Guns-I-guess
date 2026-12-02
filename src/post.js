@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 
 export class Post {
   constructor(renderer, scene, camera, vmScene, vmCamera, { ao = true, bloom = true, smaa = true } = {}) {
@@ -29,6 +30,12 @@ export class Post {
     const aoRender = this.ao.render.bind(this.ao);
     this.ao.render = (...a) => { camera.layers.disable(2); aoRender(...a); camera.layers.enable(2); };
     composer.addPass(this.ao);
+    // depth of field on the world only (the gun is drawn afterwards in its own pass): used in menu + inspect
+    this.dof = new BokehPass(scene, camera, { focus: 1.2, aperture: 0.004, maxblur: 0.006 });
+    this.dof.enabled = false; this.dofAmt = 0;
+    const dofRender = this.dof.render.bind(this.dof);
+    this.dof.render = (...a) => { camera.layers.disable(2); dofRender(...a); camera.layers.enable(2); };
+    composer.addPass(this.dof);
     this.vmPass = new RenderPass(vmScene, vmCamera);
     this.vmPass.clear = false; this.vmPass.clearDepth = true;
     composer.addPass(this.vmPass);
@@ -63,5 +70,9 @@ export class Post {
     if (smaa !== undefined) this.smaa.enabled = smaa;
   }
   setSize(w, h) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
+  setDof(amount, focus = 1.2) { // 0..1 blend
+    this.dofAmt = amount; this.dof.enabled = amount > 0.02;
+    const u = this.dof.uniforms; u.focus.value = focus; u.maxblur.value = 0.007 * amount; u.aperture.value = 0.004;
+  }
   render(dt) { this.grade.uniforms.time.value = (this.grade.uniforms.time.value + dt) % 100; this.composer.render(dt); }
 }

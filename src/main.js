@@ -266,6 +266,10 @@ function frame() {
   } else {
     vmCamera.position.copy(camera.position); vmCamera.quaternion.copy(camera.quaternion);
   }
+  // background blur behind the gun in the menu and while inspecting
+  const dofWant = mode === 'menu' ? 1 : mode === 'play' ? weapon.inspectAmt : 0;
+  post._dofCur = (post._dofCur || 0) + (dofWant - (post._dofCur || 0)) * Math.min(1, dt * 6);
+  post.setDof(post._dofCur, mode === 'menu' ? 0.8 : 1.0);
   muzzleLight.intensity *= Math.pow(0.0005, dt);
   world.update(dt, t, camera.position);
   const simDt = mode === 'pause' ? 0 : dt; // freeze drills, physics and particles while paused
