@@ -40,7 +40,7 @@ function sleeve(a, b, r0, r1) { // cloth sleeve: tapered tube with wrinkles + a 
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const u = v.y / len + 0.5, ang = Math.atan2(v.z, v.x);
-    const wr = 1 + 0.07 * Math.sin(u * 38 + Math.sin(ang * 3) * 2) * Math.exp(-u * 2.5) + 0.05 * (vnoise(ang * 2 + 3, u * 9) - 0.5) + (u < 0.035 ? 0.08 : 0);
+    const wr = 1 + 0.07 * Math.sin(u * 38 + Math.sin(ang * 3) * 2) * Math.exp(-u * 2.5) + 0.05 * (vnoise(ang * 2 + 3, u * 9) - 0.5) + (u < 0.035 ? 0.04 : 0);
     p.setX(i, v.x * wr); p.setZ(i, v.z * wr);
   }
   g.computeVertexNormals();
@@ -70,8 +70,8 @@ function pad(center, size, rotZ, rotY = 0) { // smooth rounded box (superellipso
 
 export function buildHands() {
   const weave = fabricNormalTexture(); weave.repeat.set(6, 3);
-  const glove = new THREE.MeshPhysicalMaterial({ normalMap: weave, normalScale: new THREE.Vector2(1, 1), color: 0x2a2621, roughness: 0.9, sheen: 0.12, sheenRoughness: 0.7, sheenColor: new THREE.Color(0x3a342c) });
-  const knuckle = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.55 });
+  const glove = new THREE.MeshPhysicalMaterial({ normalMap: weave, normalScale: new THREE.Vector2(1.5, 1.5), color: 0x2a2621, roughness: 0.9, sheen: 0.12, sheenRoughness: 0.7, sheenColor: new THREE.Color(0x3a342c) });
+  const knuckle = new THREE.MeshStandardMaterial({ color: 0x1f1c19, roughness: 0.85 });
   const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x7c6d52, roughness: 0.95, normalMap: weave, normalScale: new THREE.Vector2(0.35, 0.35) });
   const group = new THREE.Group();
   const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; m.userData.cast = true; return m; };

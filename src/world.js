@@ -5,7 +5,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { loadModel, modelVariants, instance } from './assets.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fbm, vnoise, rng, labelTexture, makeCanvas } from './textures.js';
+import { fbm, vnoise, rng, labelTexture, makeCanvas, fabricNormalTexture } from './textures.js';
 
 import hdrNoon from '../assets/ph/hdri/noon.hdr';
 import hdrGolden from '../assets/ph/hdri/golden.hdr';
@@ -83,7 +83,7 @@ function rangeMask(x, z) {
 
 // ---------------------------------------------------------------- time of day presets
 export const TOD = [
-  { name: 'Noon', hdri: hdrNoon, elev: 64, az: 25, sun: 0xfff4e2, sunI: 3.4, hemiSky: 0xa9c4e8, hemiGround: 0xbfa07c, hemiI: 0.34, env: 0.75, exposure: 0.95,
+  { name: 'Noon', hdri: hdrNoon, elev: 64, az: 25, sun: 0xfff4e2, sunI: 3.4, hemiSky: 0xa9c4e8, hemiGround: 0xbfa07c, hemiI: 0.34, env: 0.65, exposure: 0.95,
     fog: 0xd7d2c8, fogNear: 120, fogFar: 2200, sky: { turbidity: 6, rayleigh: 1.1, mieCoefficient: 0.004, mieDirectionalG: 0.8, cloudCoverage: 0.25 }, flood: 0 },
   { name: 'Golden hour', hdri: hdrGolden, elev: 8.5, az: 62, sun: 0xffaa62, sunI: 2.8, hemiSky: 0x9fb2d4, hemiGround: 0xb27e55, hemiI: 0.25, env: 0.6, exposure: 1.0,
     fog: 0xe2b48c, fogNear: 90, fogFar: 1800, sky: { turbidity: 7, rayleigh: 2.2, mieCoefficient: 0.003, mieDirectionalG: 0.78, cloudCoverage: 0.35 }, flood: 0 },
@@ -255,13 +255,13 @@ export class World {
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
       pos.setY(i, groundHeight(x, z));
-      uv.setXY(i, x / 3.2, -z / 3.2);
+      uv.setXY(i, x / 1.3, -z / 1.3);
       mask[i] = rangeMask(x, z);
     }
     geo.setAttribute('aMask', new THREE.BufferAttribute(mask, 1));
     geo.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ map: tex(gravelDiff, { srgb: true }), normalMap: tex(gravelNor), roughnessMap: tex(gravelArm), roughness: 1, color: 0xcfc6b8 });
-    mat.normalScale.set(0.9, 0.9);
+    mat.normalScale.set(1.3, 1.3);
     const sandMap = tex(sandDiff, { srgb: true });
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.sandMap = { value: sandMap };
@@ -271,10 +271,11 @@ export class World {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform sampler2D sandMap;\nvarying float vMask;')
         .replace('#include <map_fragment>', `
-          vec4 gC = texture2D(map, vMapUv);
+          vec2 ruv2 = mat2(0.6, 0.8, -0.8, 0.6) * vMapUv;
+          vec4 gC = mix(texture2D(map, vMapUv), texture2D(map, ruv2 * 0.37 + 0.5), 0.5);
           vec2 ruv = mat2(0.8, -0.6, 0.6, 0.8) * vMapUv;
-          vec4 sC = mix(texture2D(sandMap, vMapUv * 0.083), texture2D(sandMap, ruv * 0.051 + 0.37), 0.5);
-          float macro = texture2D(sandMap, ruv * 0.0093 + 0.3).g;
+          vec4 sC = mix(texture2D(sandMap, vMapUv * 0.0337), texture2D(sandMap, ruv * 0.0207 + 0.37), 0.5);
+          float macro = texture2D(sandMap, ruv * 0.00378 + 0.3).g;
           vec4 tC = mix(sC * vec4(1.05, 0.98, 0.92, 1.0), gC, vMask);
           tC.rgb *= 0.72 + 0.55 * macro;
           tC.rgb = mix(vec3(dot(tC.rgb, vec3(0.3, 0.59, 0.11))), tC.rgb, 0.62);
@@ -291,7 +292,7 @@ export class World {
     const segA = 1200, rings = 40;
     const pos = [], idx = [], col = [];
     const r = rng(11);
-    const c0 = new THREE.Color(0x6f5e50), c1 = new THREE.Color(0x7f8798);
+    const c0 = new THREE.Color(0x6f5e50), c1 = new THREE.Color(0x8a7f78);
     for (let j = 0; j <= rings; j++) for (let i = 0; i <= segA; i++) {
       const a = (i / segA) * Math.PI * 2;
       const rad = 480 + j * (1250 / rings);
@@ -300,7 +301,7 @@ export class World {
       n /= 1.875;
       const mesa = Math.min(1, Math.max(0, (vnoise(Math.cos(a) * 4 + 4, Math.sin(a) * 4 + j * 0.15) - 0.5) * 7));
       const rangeH = 0.45 + vnoise(Math.cos(a) * 1.5 + 2, Math.sin(a) * 1.5) * 0.9;
-      let h = (Math.pow(n, 1.6) * 260 * rangeH + mesa * 90) * Math.pow(Math.sin((j / rings) * Math.PI), 0.7) * (j < rings ? 1 : 0);
+      let h = (Math.pow(n, 1.6) * 260 * rangeH + mesa * 90) * Math.pow(Math.sin((j / rings) * Math.PI), 0.7) * (j < rings ? 1 : 0) * (j < 10 ? 0.65 + j * 0.035 : 1);
       h = h - 25;
       pos.push(Math.sin(a) * rad, h, Math.cos(a) * rad - 22);
       const c = c0.clone().lerp(c1, j / rings + (r() - 0.5) * 0.1);
@@ -319,9 +320,24 @@ export class World {
     this.haze = { value: new THREE.Color(0xd7d2c8) }; this.mountTint = { value: 1 };
     mm.onBeforeCompile = (sh) => {
       sh.uniforms.hazeColor = this.haze; sh.uniforms.mountTint = this.mountTint;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 hazeColor; uniform float mountTint;')
-        .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mountTint; gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor, clamp(1.0 - exp(-vFogDepth * 0.0011), 0.0, 0.82));\n#include <fog_fragment>');
+        .replace('#include <common>', `#include <common>
+          uniform vec3 hazeColor; uniform float mountTint; varying vec3 vWP;
+          float mh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+            return mix(mix(mh(i), mh(i+vec2(1,0)), f.x), mix(mh(i+vec2(0,1)), mh(i+vec2(1,1)), f.x), f.y); }
+          float mfbm(vec2 p){ float s = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { s += a * mn(p); p *= 2.07; a *= 0.5; } return s; }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 wn = normalize(cross(dFdx(vWP), dFdy(vWP)));
+          float n1 = mfbm(vWP.xz / 60.0), n2 = mfbm(vWP.xz / 9.0 + 7.0);
+          float strata = 0.5 + 0.5 * sin(vWP.y * 0.16 + n1 * 6.0);
+          vec3 steep = vec3(0.105, 0.068, 0.045), flat_ = vec3(0.33, 0.21, 0.11);   // linear #5b4a3c / #9b7c5c
+          float sl = smoothstep(0.55, 0.85, abs(wn.y));
+          vec3 mc = mix(steep * (0.8 + 0.4 * strata), flat_, sl) * (0.72 + 0.56 * n1) * (0.85 + 0.3 * n2);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mc * 1.6, 0.75);`)
+        .replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mountTint; gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor, clamp(1.0 - exp(-vFogDepth * 0.0008), 0.0, 0.65));\n#include <fog_fragment>');
     };
     const m = new THREE.Mesh(g, mm);
     this.root.add(m);
@@ -335,8 +351,8 @@ export class World {
     const roof = new THREE.Group();
     const ironM = M.iron.clone(); ironM.map = tex(ironDiff, { srgb: true }); ironM.map.repeat.set(4, 2);
     ironM.normalMap = tex(ironNor); ironM.normalMap.repeat.set(4, 2);
-    ironM.side = THREE.DoubleSide; ironM.color.set(0xd9d4cc); ironM.metalness = 0.45; ironM.roughness = 0.68; ironM.envMapIntensity = 0.18; ironM.color.set(0x6f6b66); ironM.roughness = 0.8; ironM.normalScale.set(0.6, 0.6);
-    ironM.map.anisotropy = ironM.normalMap.anisotropy = 16; ironM.map.repeat.set(4, 1); ironM.normalMap.repeat.set(4, 1); ironM.normalScale.set(0.3, 0.3);
+    ironM.side = THREE.DoubleSide; ironM.color.set(0xd9d4cc); ironM.metalness = 0.45; ironM.roughness = 0.68; ironM.envMapIntensity = 0.18; ironM.color.set(0x55514c); ironM.roughness = 0.8; ironM.normalScale.set(0.6, 0.6);
+    ironM.map.anisotropy = ironM.normalMap.anisotropy = 16; ironM.map.repeat.set(1.5, 1); ironM.normalMap.repeat.set(1.5, 1); ironM.normalScale.set(0.2, 0.2);
     const sheet = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.03, roofD), ironM);
     sheet.position.set(0, 3.15, 2.6); sheet.rotation.x = -0.07; roof.add(sheet);
     for (const x of [-7, -2.4, 2.4, 7]) for (const z of [0.0, 5.2]) {
@@ -370,8 +386,9 @@ export class World {
     for (const lx of [-0.7, 0.7]) for (const lz of [-0.3, 0.3]) { const l = new THREE.Mesh(legG, M.planks); l.position.set(lx, (BENCH.h - 0.06) / 2, lz); g.add(l); }
     const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.03, 0.6), M.planks2); shelf.position.y = 0.25; g.add(shelf);
     // rubber mat on the bench
-    const mat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.008, 0.4), new THREE.MeshStandardMaterial({ color: 0x4a443d, roughness: 0.85 }));
-    mat.position.set(0.25, BENCH.h + 0.004, 0.05); g.add(mat);
+    if (!this._matFab) { this._matFab = fabricNormalTexture(); this._matFab.repeat.set(8, 6); }
+    const mat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.004, 0.4), new THREE.MeshStandardMaterial({ color: 0x2c2a27, roughness: 0.95, normalMap: this._matFab, normalScale: new THREE.Vector2(0.4, 0.4) }));
+    mat.position.set(0.25, BENCH.h + 0.002, 0.05); g.add(mat);
     g.position.set(x, 0, BENCH.z);
     this._add(g, { surface: 'wood', collider: { x0: x - BENCH.w / 2, x1: x + BENCH.w / 2, z0: BENCH.z - BENCH.d / 2, z1: BENCH.z + BENCH.d / 2 } });
     this.surfaces.push({ x0: x - BENCH.w / 2, x1: x + BENCH.w / 2, z0: BENCH.z - BENCH.d / 2, z1: BENCH.z + BENCH.d / 2, y: BENCH.h + 0.008 });
@@ -447,12 +464,12 @@ export class World {
     const M = this.mats;
     // shipping container (procedural, corrugated texture)
     const cont = new THREE.Group();
-    const contMat = M.iron.clone(); contMat.color.set(0xa65a38); contMat.envMapIntensity = 0.5; contMat.map = tex(ironDiff, { srgb: true }); contMat.map.repeat.set(12, 1); contMat.normalMap = tex(ironNor); contMat.normalMap.repeat.set(12, 1);
+    const contMat = M.iron.clone(); contMat.color.set(0xb0704f); contMat.envMapIntensity = 0.5; contMat.normalScale.set(2, 2); contMat.map = tex(ironDiff, { srgb: true }); contMat.map.repeat.set(12, 1); contMat.normalMap = tex(ironNor); contMat.normalMap.repeat.set(12, 1);
     const body = new THREE.Mesh(new THREE.BoxGeometry(6.06, 2.59, 2.44), contMat); body.position.y = 1.295; cont.add(body);
     const door = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.4, 2.3), M.rust); door.position.set(3.04, 1.3, 0); cont.add(door);
     const barM = M.steelPost;
     for (const dz of [-0.85, -0.35, 0.35, 0.85]) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.45, 8), barM); bar.position.set(3.08, 1.3, dz); cont.add(bar); }
-    for (const sx of [-1, 1]) for (const sy of [0.09, 2.5]) for (const sz of [-1, 1]) { const cc = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), M.rust); cc.position.set(sx * 2.97, sy, sz * 1.16); cont.add(cc); }
+    for (const sx of [-1, 1]) for (const sy of [0.09, 2.5]) for (const sz of [-1, 1]) { const cc = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), M.steelPost); cc.position.set(sx * 2.94, sy, sz * 1.13); cont.add(cc); }
     cont.position.set(-20, 0, 9); cont.rotation.y = 0.25;
     this._add(cont, { surface: 'metal', collider: { x0: -23.2, x1: -16.8, z0: 6.9, z1: 11.1 } });
     // water tank on a stand
@@ -479,6 +496,7 @@ export class World {
     prop('wooden_military_crate', [[-17.2, 11.6, 0.1], [-17.0, 12.2, 0.15, 1, 0.46], [6.8, 5.6, -0.4]], 'wood', 0.55);
     prop('wooden_crate_02', [[-14.6, 10.8, 1.2], [13.4, 7.9, 0.4]], 'wood', 0.4);
     prop('cardboard_box_01', [[-14.4, 11.6, 0.6], [-14.1, 11.4, 0.2, 1, 0.34], [5.2, 4.9, 0.9]], 'wood');
+    prop('cardboard_box_01', BENCH_XS.map((x, i) => [x - 0.5 + i * 0.05, BENCH.z + 0.12, 0.3 + i, 0.3, BENCH.h + 0.003]), 'wood'); // 9 mm boxes on the benches
     prop('old_tyre', [[-12.2, 9.4, 0, 1, 0.085, Math.PI / 2], [-12.3, 9.5, 0.4, 1, 0.255, Math.PI / 2], [26, -12, 1, 1, 0.085, Math.PI / 2], [-26.5, -30, 2, 1, 0.085, Math.PI / 2]], 'rubber');
     prop('metal_jerrycan', [[-15.8, 10.4, 0.4], [-15.5, 10.5, 0.1], [12.0, 7.6, 2.1]], 'metal');
     prop('propane_tank', [[16.4, 8.3, 0.3], [16.8, 8.1, 1.1]], 'metal');
@@ -528,6 +546,7 @@ export class World {
     });
     add('namaqualand_rocks_01', scatter(140), 'rock');
     add('namaqualand_stones_01', scatter(220), 'rock', { shadow: false, hit: false });
+    add('namaqualand_stones_01', Array.from({ length: 600 }, () => [(r() - 0.5) * 54, 12 - r() * 70, 0.5 + r() * 0.6, 0.02, 0.05]), 'rock', { shadow: false, hit: false }); // pebbles on the range floor
     add('sand_rocks_small_01', Array.from({ length: 26 }, () => { const [x, z] = r() < 0.5 ? onBerm() : outside(34, 120); return [x, z, 0.6 + r() * 0.7, 0.08, 0.05]; }), 'rock');
     add('didelta_spinosa', Array.from({ length: 110 }, () => { const [x, z] = r() < 0.35 ? onBerm() : outside(32, 170); return [x, z, 0.6 + r() * 0.7, 0.02, 0.1]; }), 'brush');
     add('dry_branches_medium_01', Array.from({ length: 60 }, () => { const [x, z] = r() < 0.3 ? [(r() < 0.5 ? -1 : 1) * (22 + r() * 8), -r() * 55] : outside(32, 110); return [x, z, 0.8 + r() * 0.6, 0.02, 0.05]; }), 'brush');
@@ -540,7 +559,7 @@ export class World {
   // dry grass tufts: instanced blade fans, swaying in the wind (vertex shader)
   _grass(r) {
     const blades = [], cols = [];
-    const base = new THREE.Color(0x4f4230), tip = new THREE.Color(0x9c8858);
+    const base = new THREE.Color(0x3a3022), tip = new THREE.Color(0x7d6b47);
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + r() * 0.5, lean = 0.3 + r() * 0.45, h = 0.12 + r() * 0.22, w = 0.012 + r() * 0.008;
       const dx = Math.cos(a), dz = Math.sin(a), px = -dz * w, pz = dx * w, ox = dx * 0.03, oz = dz * 0.03;
@@ -551,8 +570,9 @@ export class World {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(blades, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(blades.length / 3).fill(0).flatMap(() => [0, 1, 0]), 3)); // up normals: no black backlit blades
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
+    g.computeVertexNormals(); // then bend 60 % toward up: no black backlit blades, no paper-white sunlit ones
+    { const nn = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < nn.count; i++) { v.fromBufferAttribute(nn, i).multiplyScalar(0.4).add(new THREE.Vector3(0, 0.6, 0)).normalize(); nn.setXYZ(i, v.x, v.y, v.z); } }
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
     const wind = this.grassWind = { time: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, amp: { value: 0.5 } };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { gTime: wind.time, gDir: wind.dir, gAmp: wind.amp });

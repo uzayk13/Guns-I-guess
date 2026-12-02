@@ -1,5 +1,14 @@
 # Progress
 
+## Graphics & QA round 3
+- Mountains: procedural rock strata + gullies, slope colouring, lower near ridges, gentler haze.
+- Range floor: 1.3 m gravel tile de-tiled with a rotated second sample, stronger normals, 600 scanned pebbles.
+- Matte nitride slide (no more blue sky mirror); thinner fabric bench mat; 9 mm ammo boxes on the benches.
+- Gloves: stronger weave, matte cuff straps, thinner sleeve hem. Grass lit naturally (no paper-white blades).
+- Control panel moved out from behind the HUD; timber baffle hides the mover track; calmer roof; container castings fixed.
+- Depth of field behind the gun in menu + inspect (world only, gun stays sharp).
+- Trigger buffer respects the fire-rate cap and is cleared on pause / inspect / slide lock.
+
 ## Graphics & QA round 2
 - Reviewer loop round 2 → 15 fixes: darker woven tactical gloves with knuckle pads + cuff straps, wrinkled sleeves; natural hip
   pose; slide no longer reads navy; mountains recoloured + smoother, dimmed at dusk/golden; desaturated ground; grass with

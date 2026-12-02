@@ -71,8 +71,8 @@ export class Post {
   }
   setSize(w, h) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
   setDof(amount, focus = 1.2) { // 0..1 blend
-    this.dofAmt = amount; this.dof.enabled = amount > 0.02;
-    const u = this.dof.uniforms; u.focus.value = focus; u.maxblur.value = 0.007 * amount; u.aperture.value = 0.004;
+    this.dofAmt = amount; this.dof.enabled = amount > 0.15;
+    const u = this.dof.uniforms; u.focus.value = focus; u.maxblur.value = 0.011 * amount; u.aperture.value = 0.006;
   }
   render(dt) { this.grade.uniforms.time.value = (this.grade.uniforms.time.value + dt) % 100; this.composer.render(dt); }
 }

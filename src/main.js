@@ -150,7 +150,7 @@ function pause() {
   if (mode !== 'play') return;
   mode = 'pause';
   menu.show('pause'); hud.show(false);
-  weapon.setAim(false); weapon.setTrigger(false); weapon.vHeld = 0; weapon.vLocked = false;
+  weapon.setAim(false); weapon.setTrigger(false); weapon.vHeld = 0; weapon.vLocked = false; weapon._pendingFire = null;
   if (audio.ctx) audio.ctx.suspend();
   for (const k in player.keys) player.keys[k] = false;
 }

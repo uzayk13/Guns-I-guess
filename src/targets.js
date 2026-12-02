@@ -44,7 +44,7 @@ export class Targets {
     // player blockers for the downrange furniture
     const T = this.propTable;
     world.colliders.push(
-      { x0: 0.88, x1: 1.08, z0: -0.42, z1: -0.22 },                               // panel post
+      { x0: 1.1, x1: 1.3, z0: -0.1, z1: 0.1 },                                    // panel post
       { x0: T.x - T.w / 2, x1: T.x + T.w / 2, z0: T.z - T.d / 2, z1: T.z + T.d / 2 }, // prop table
       { x0: 4.3, x1: 6.7, z0: -10.2, z1: -9.8 },                                  // popper rack
       { x0: -10.6, x1: -7.4, z0: -15.3, z1: -14.7 }, { x0: 8.7, x1: 11.3, z0: -25.3, z1: -24.7 }); // gong frames
@@ -326,7 +326,13 @@ export class Targets {
   // ---------------------------------------------------------------- lateral mover (steel)
   _mover() {
     const z = -30, half = 13;
-    const track = new THREE.Mesh(new THREE.BoxGeometry(half * 2 + 1, 0.08, 0.3), this.m.frame); track.position.set(0, 0.04, z);
+    const galv = new THREE.MeshStandardMaterial({ color: 0x8e8a82, metalness: 0.6, roughness: 0.6 });
+    const track = new THREE.Mesh(new THREE.BoxGeometry(half * 2 + 1, 0.08, 0.3), galv); track.position.set(0, 0.04, z);
+    // low timber baffle in front of the track (hides the rail, protects the sled)
+    const bg = new THREE.BoxGeometry(half * 2 + 2, 0.35, 0.08); // tile the planks via UVs (map is RepeatWrapping)
+    { const uv = bg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 18, uv.getY(i) * 0.4); }
+    const baffle = new THREE.Mesh(bg, this.world.mats.planks); baffle.position.set(0, 0.175, z + 0.4);
+    baffle.castShadow = baffle.receiveShadow = true; baffle.userData.surface = 'wood'; this.hittables.push(baffle); this.root.add(baffle);
     track.userData.surface = 'metal'; track.receiveShadow = true; this.hittables.push(track); this.root.add(track);
     const sled = this.sled = new THREE.Group(); sled.position.set(-half, 0, z);
     const cart = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.4), this.m.frame); cart.position.y = 0.17; sled.add(cart);
@@ -478,7 +484,7 @@ export class Targets {
   // ---------------------------------------------------------------- control panel + display
   _panel() {
     const g = this.panel = new THREE.Group();
-    g.position.set(0.98, 0, -0.32);
+    g.position.set(1.2, 0, 0.0);
     g.lookAt(0, 0, 0.9);
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), this.m.frame); post.position.y = 0.5; g.add(post);
     const head = new THREE.Group(); head.position.y = 1.08; head.rotation.x = -0.75; g.add(head);

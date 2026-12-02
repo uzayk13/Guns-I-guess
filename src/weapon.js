@@ -116,7 +116,7 @@ export class Weapon {
   // ------------------------------------------------------------ input actions
   fire(playerVel) {
     if (this.blocked) return;
-    if (this.slideCycle >= 0 && !this.cur && !this.queue.length) { this._pendingFire = playerVel || true; return; } // fired again mid-cycle: shoot when the trigger resets
+    if (this.slideCycle >= 0 && !this.cur && !this.queue.length) { this._pendingFire = playerVel ? playerVel.clone() : true; return; } // fired again mid-cycle: shoot when the trigger resets
     if (this.time - this.lastFire < 0.085 || this.busy) return;
     this.lastFire = this.time;
     this.trigger = 1;
@@ -217,6 +217,7 @@ export class Weapon {
     ]);
   }
   _lockSlide() { // hold V: pull the slide back and push the slide stop up
+    this._pendingFire = null;
     const st = this.p.state;
     if (this.busy || this.blocked) return;
     this.vLocked = true;
@@ -308,6 +309,7 @@ export class Weapon {
   }
 
   toggleInspect() {
+    this._pendingFire = null;
     if (this.busy && !this.inspect) return;
     this.inspect = !this.inspect;
     if (!this.inspect) this.stripTarget = 0;
@@ -335,6 +337,7 @@ export class Weapon {
     const st = this.p.state;
     if (this.vHeld > 0) { this.vHeld += dt; if (this.vHeld > 0.4 && !this.vLocked && !this.slideLocked) this._lockSlide(); }
     this._runQueue(dt);
+    if (this._pendingFire && this.slideCycle < 0 && this.time - this.lastFire >= 0.085) { const v = this._pendingFire; this._pendingFire = null; if (!this.busy && !this.blocked) this.fire(v === true ? null : v); }
 
     // ---- slide recoil cycle after a shot
     if (this.slideCycle >= 0) {
@@ -369,7 +372,6 @@ export class Weapon {
             this.syncVisual();
           }
           this.slideCycle = -1;
-          if (this._pendingFire) { const v = this._pendingFire; this._pendingFire = null; this.lastFire = -1; this.fire(v === true ? null : v); }
         }
       }
       if (this.slideCycle < 0 || t < back) this.syncVisual();
