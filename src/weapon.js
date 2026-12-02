@@ -135,7 +135,7 @@ export class Weapon {
     const adsK = lerp(1, 0.7, this.ads);
     this.kickZ.v += 1.9 * adsK; this.kickRx.v += 14 * adsK; this.kickRy.v += (Math.random() - 0.5) * 4;
     const kp = THREE.MathUtils.degToRad(1.6 + Math.random() * 0.6) * adsK, ky = THREE.MathUtils.degToRad((Math.random() - 0.45) * 0.7);
-    this.camKick.pitch += kp; this.camKick.yaw += ky; this.camKick.recover += kp * 0.72;
+    this.camKick.pitch += kp; this.camKick.yaw += ky; this.camKick.recover += kp * 0.82;
     // bullet
     if (this.onShot) {
       const spreadDeg = lerp(0.55, 0.1, this.ads) + (playerVel ? Math.min(playerVel.length() * 0.25, 1.2) : 0) * lerp(1, 0.4, this.ads);

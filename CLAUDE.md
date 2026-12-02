@@ -16,13 +16,17 @@ Project brief and handoff notes for Claude Code. Read this first, then continue 
 | Branding | Generic Glock-style pistol, no trademark logos/text on the model |
 
 ## Status
-**Phase 1 done** (`src/`):
-- `pistol.js` — procedural pistol with CSG cuts (ejection port, serrations, magwell, sights). Parts: frame, slide, barrel (Browning tilt), recoil spring (compresses), trigger, slide stop, takedown lever, magazine (+ visible rounds/follower), chambered round, stovepipe & double-feed meshes, gloved hands. `state` object + `update()` drive all animation. `STRIP` keyframes = 6-step field strip. Model space: +X muzzle, +Y up, +Z right side; `model` group rotated so muzzle faces -Z. `SIGHT_Y = 0.0197` is the sight line for ADS alignment.
-- `audio.js` — all sounds synthesized with WebAudio (gunshot w/ berm echo, slide, mag, dry fire, steel ping w/ distance delay, glass, cans, wind loop, birds).
-- `phys.js` — light body sim (gravity, ground + table-top surfaces, bounce, spin, lay-flat, sleep).
-- `effects.js` — muzzle flash + light, smoke, dust, sparks, chunks, bullet-hole decals (parented to hit object), case/live-round ejection, dropped mags.
-- `textures.js` — canvas textures: sand, stipple, bullseye (with `score(uv)`), silhouette, labels, cans (invented brands), wood, flash, holes.
-- `pistol-preview.html` — standalone model viewer (`?v=persp|right|left|fp&slide=0.045&strip=5`).
+**Phases 1–6 done** (see `PROGRESS.md` for the feature list, `QUESTIONS.md` for calls made without asking).
+Module map (`src/`):
+- `glock.js` — realistic pistol: embedded FBX parsed at runtime, parts split by connected components, skinned onto the
+  `pistol.js` rig (same `state`/`update()`/`STRIP`). `pistol.js` = procedural rig + fallback model. `hands.js` = gloved hands.
+- `weapon.js` — full-sim state machine + viewmodel animation (timeline queue). `player.js` — FPS controller.
+- `world.js` — terrain/berms/dunes, sky + 3 times of day (HDRI env), structures, living environment.
+- `targets.js` — paper carrier, gongs, poppers, pop-ups + drill, mover, props, control panel. `impacts.js` — surface hits.
+- `post.js` — world pass → GTAO → viewmodel pass (own depth) → bloom → SMAA → output. Particles live on layer 2 (excluded from AO).
+- `hud.js`, `menu.js`, `main.js` (modes menu/play/pause, input, loop). `effects.js`, `phys.js`, `audio.js`, `textures.js` from phase 1.
+Assets: `assets/glock/web/*` (cleaned textures, `tools/clean_textures.py`), `assets/ph/*` (Poly Haven CC0, `tools/fetch_assets.py`).
+Everything is imported into the bundle (esbuild binary/dataurl loaders) so `index.html` works from file://.
 
 ## Realism upgrade — ALL FREE (owner's top priority: the gun must look realistic)
 Budget is $0. Use only free assets; check each license (prefer CC0) and record source + license in `assets/CREDITS.md`.
@@ -51,7 +55,9 @@ Budget is $0. Use only free assets; check each license (prefer CC0) and record s
 ## Build
 ```bash
 npm install
-npx esbuild src/main.js --bundle --minify --outfile=game.js
+npm run build    # esbuild src/main.js with loaders for .fbx/.glb/.hdr (binary) and .jpg/.png (dataurl) -> game.js
+npm run all      # also viewer.js and pistol-preview.js
+node test/play.mjs   # end-to-end test (real input, file://)
 ```
 Deliverable: `index.html` + `game.js` work by double-click.
 

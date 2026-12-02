@@ -1,5 +1,13 @@
 # Progress
 
+## Phase 6 — Test + polish ✅
+- `test/play.mjs`: end-to-end test that **double-clicks** the game (file://) and plays it with real mouse/keyboard input —
+  20 checks (fire, ADS, mag drop, reload, checks, slide lock/release, hold-V lock, stovepipe drill, panel button,
+  field strip, time of day, walking/collision, no page errors). All pass.
+- Muzzle smoke puff + ejection-port wisp, recoil recovery tuned (82 %), favicon noise removed.
+- 60 fps (vsync) at 1600×900 on Apple M-series with GTAO + bloom + SMAA while firing.
+- `README.md` with controls; `CLAUDE.md` handoff notes updated.
+
 ## Phase 5 — HUD + menu ✅
 - **Animated 3D main menu**: the pistol floats and turns over the bench at golden hour (occasional slide pull),
   camera parallax follows the mouse; START / SETTINGS / CONTROLS. Esc pauses (RESUME + settings).

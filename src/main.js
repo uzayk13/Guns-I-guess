@@ -89,7 +89,12 @@ weapon.onEvent = (type, d) => {
   if (type === 'toast') hud.toast(d);
   else if (type === 'status') hud.status(d);
   else if (type === 'malfunction') hud.status(weapon._malfHint(), true);
-  else if (type === 'shot') { muzzleLight.position.copy(d.pos); muzzleLight.intensity = world.tod.flood ? 60 : 25; }
+  else if (type === 'shot') {
+    muzzleLight.position.copy(d.pos); muzzleLight.intensity = world.tod.flood ? 60 : 25;
+    const fwd = camera.getWorldDirection(new THREE.Vector3());
+    fx.smoke(d.pos.clone().addScaledVector(fwd, 0.05), fwd, 3, 0.7);           // muzzle puff
+    setTimeout(() => fx.smoke(weapon._vmToWorld(pistol.anchors.ejectPort, new THREE.Vector3()), new THREE.Vector3(0, 0.3, 0), 1, 0.35), 40); // port wisp
+  }
   else if (type === 'inspect') hud.inspect(d, pistol.stripSteps[weapon.stripTarget].name, PARTS);
   else if (type === 'strip') hud.inspect(true, d.name, PARTS);
 };
@@ -273,6 +278,6 @@ window.__game = {
   world, targets, weapon, player, pistol, fx, audio, hud, camera,
   start: () => startPlay(),
   look: (x, y, z) => { const d = new THREE.Vector3(x, y, z).sub(camera.position); player.yaw = Math.atan2(-d.x, -d.z); player.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); },
-  setTOD,
+  setTOD, renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures }),
 };
 if (q.get('autostart')) setTimeout(() => { startPlay(); if (q.get('tod')) setTOD(+q.get('tod')); }, 200);
