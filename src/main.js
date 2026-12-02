@@ -73,7 +73,7 @@ function setTOD(i) {
   targets.setStatus({ tod: t.name });
   return t;
 }
-targets.actions.timeOfDay = () => { const t = setTOD(world.todIndex + 1); settings.tod = world.todIndex; hud.toast('Time of day: ' + t.name); };
+targets.actions.timeOfDay = () => { const t = setTOD(world.todIndex + 1); settings.tod = world.todIndex; saveSettings(settings); hud.toast('Time of day: ' + t.name); };
 targets.actions.malfunctions = () => { settings.malfunctions = !settings.malfunctions; saveSettings(settings); targets.setStatus({ malfunctions: settings.malfunctions }); hud.toast('Malfunctions ' + (settings.malfunctions ? 'ON (≈1 in 40 shots)' : 'OFF')); };
 targets.setStatus({ malfunctions: settings.malfunctions });
 
@@ -103,14 +103,16 @@ weapon.onShot = (origin, dir) => {
   ray.set(origin, dir); ray.far = 600; ray.near = 0.1;
   const hits = ray.intersectObjects(hitList(), false);
   const h = hits.find((x) => x.object.visible !== false);
-  if (h) setTimeout(() => bulletImpact(h, dir, { fx, audio, listener: camera.position }), Math.min(120, h.distance / 0.36)); // ~360 m/s
+  if (!h) return;
+  // the bullet arrives ~d/360 s later: keep the hit point in the target's local space so holes stay on moving targets
+  const local = h.object.worldToLocal(h.point.clone());
+  setTimeout(() => {
+    if (!h.object.parent) return; // target was removed in flight
+    h.object.updateMatrixWorld(); h.point.copy(h.object.localToWorld(local));
+    bulletImpact(h, dir, { fx, audio, listener: camera.position });
+  }, Math.min(120, h.distance / 0.36));
 };
-let _hitList = null, _hitN = -1;
-function hitList() {
-  const n = world.hittables.length + targets.hittables.length;
-  if (n !== _hitN) { _hitList = [...world.hittables, ...targets.hittables]; _hitN = n; }
-  return _hitList;
-}
+function hitList() { return [...world.hittables, ...targets.hittables]; } // rebuilt per shot (props come and go)
 
 // ---------------------------------------------------------------- settings
 function applySetting(k, v) {
@@ -145,7 +147,7 @@ function pause() {
   if (mode !== 'play') return;
   mode = 'pause';
   menu.show('pause'); hud.show(false);
-  weapon.setAim(false); weapon.setTrigger(false);
+  weapon.setAim(false); weapon.setTrigger(false); weapon.vHeld = 0; weapon.vLocked = false;
   for (const k in player.keys) player.keys[k] = false;
 }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'play' && !q.get('nolock')) pause(); });
@@ -260,9 +262,10 @@ function frame() {
   }
   muzzleLight.intensity *= Math.pow(0.0005, dt);
   world.update(dt, t, camera.position);
-  targets.update(dt, t, camera.position);
-  phys.step(dt);
-  fx.update(dt);
+  const simDt = mode === 'pause' ? 0 : dt; // freeze drills, physics and particles while paused
+  targets.update(simDt, t, camera.position);
+  phys.step(simDt);
+  fx.update(simDt);
   const sd = world.sunDir.y > 0.05 ? world.sunDir : new THREE.Vector3(0.3, 0.8, 0.4).normalize();
   vmSun.target.position.copy(camera.position); vmSun.position.copy(camera.position).addScaledVector(sd, 2);
   post.render(dt);

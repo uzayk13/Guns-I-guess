@@ -196,6 +196,7 @@ export class Targets {
     for (const g of this.gongs) g.w += 0.05;
     this.fx.clearDecals(this.plates[0].hinge.parent);
     for (const g of this.gongs) this.fx.clearDecals(g.disc);
+    this.fx.clearDecals(this.sled);
     this.audio.clang(9);
     this._event('toast', 'Steel reset');
   }
@@ -270,7 +271,7 @@ export class Targets {
     if (this.drill && this.drill.phase !== 'done') { this.drill = null; for (const T of this.popups) T.up = false; this._event('drill', null); this._event('toast', 'Drill cancelled'); return; }
     for (const T of this.popups) { T.up = false; this.fx.clearDecals(T.g); }
     const order = [0, 1, 2, 3, 4].sort(() => Math.random() - 0.5);
-    this.drill = { phase: 'standby', t: 0, wait: 1.8 + Math.random() * 1.8, order, idx: 0, up: null, upT: 0, hits: [], start: 0, points: 0 };
+    this.drill = { phase: 'standby', nextIn: 0, t: 0, wait: 1.8 + Math.random() * 1.8, order, idx: 0, up: null, upT: 0, hits: [], start: 0, points: 0 };
     this._event('toast', 'STANDBY…');
     this._event('drill', { text: 'STANDBY', time: 0 });
   }
@@ -280,6 +281,7 @@ export class Targets {
     if (d.phase === 'standby' && d.t >= d.wait) { d.phase = 'run'; d.t = 0; this.audio.startBeep(); this._nextPopup(); }
     if (d.phase === 'run') {
       d.upT += dt;
+      if (d.nextIn > 0) { d.nextIn -= dt; if (d.nextIn <= 0) this._nextPopup(); }
       if (d.up && d.upT > 2.6) { d.up.up = false; d.hits.push({ zone: 'MISS', t: d.t }); this._event('score', { label: 'MISS', good: false }); this._nextPopup(); }
       this._event('drill', { text: `TARGET ${Math.min(d.idx, 5)}/5`, time: d.t });
     }
@@ -296,8 +298,8 @@ export class Targets {
     if (d && d.phase === 'run' && d.up === T) {
       d.hits.push({ zone, t: d.t }); d.points += pts;
       this._event('score', { label: zone + '  +' + pts, good: zone === 'A' });
-      setTimeout(() => this._nextPopup(), 350 + Math.random() * 500);
       d.up = null;
+      if (d.idx >= d.order.length) this._endDrill(); else d.nextIn = 0.35 + Math.random() * 0.5;
     } else this._event('score', { label: zone, good: zone === 'A' });
   }
   _endDrill() {
@@ -413,6 +415,7 @@ export class Targets {
     if (P.body) this.phys.remove(P.body);
   }
   _hitProp(P, hit, dir) {
+    if (!P.alive) return;
     const d = this.dist(hit.point);
     this._event('hitmarker', {});
     if (P.kind === 'bottle') {

@@ -51,7 +51,7 @@ export class Weapon {
     this.syncVisual();
   }
 
-  get busy() { return !!this.cur || this.queue.length > 0; }
+  get busy() { return !!this.cur || this.queue.length > 0 || this.slideCycle >= 0; }
   get roundsTotal() { return (this.mag ? this.mag.count : 0) + (this.chamber === 'live' ? 1 : 0); }
   _event(t, d) { this.onEvent(t, d); }
   toast(msg) { this._event('toast', msg); }
@@ -174,6 +174,7 @@ export class Weapon {
   rack() {
     if (this.busy || this.inspectAmt > 0.05) return;
     const st = this.p.state;
+    if (this.slideLocked && this.malf === 'doubleFeed') { this.toast('Still jammed — strip the magazine first (X)'); return; }
     if (this.slideLocked) { // slide release (thumb the slide stop)
       this._seq([
         this._pose(0.14, { rz: -0.35, rx: 0.12, x: -0.01 }),
@@ -219,6 +220,7 @@ export class Weapon {
         if (this.malf === 'doubleFeed') { /* rounds stay jammed until the mag is out */ }
         else if (this.chamber === 'live') { this._eject(false); this.chamber = 'empty'; }
         if (this.malf === 'stovepipe') { this._eject(true); this.malf = null; }
+        if (this.malf === 'ftf') { this._eject(false); this.malf = null; } // nosed-over round falls out
         this.syncVisual();
       }),
       this._step(0.06, (k) => { st.slideStop = k; st.slide = lerp(SLIDE_TRAVEL, SLIDE_LOCK, k); }, null, () => { this.slideLocked = true; this.audio.slideLock(); this.striker = true; this._event('status', 'Slide locked back'); }),
@@ -237,6 +239,7 @@ export class Weapon {
         this.p.inner.magG.updateMatrixWorld(true);
         const wp = this._vmToWorld(this.p.inner.magG, new THREE.Vector3());
         const m = new THREE.Matrix4().compose(wp, this.p.inner.magG.getWorldQuaternion(new THREE.Quaternion()), new THREE.Vector3(1, 1, 1));
+        if (this.malf === 'ftf') { this.malf = null; dropped.count++; } // the nosed-over round goes back with the mag
         this.fx.dropMag(m, dropped.count, this._playerVelNow ? this._playerVelNow.clone().multiplyScalar(0.8) : null, this.p.makeLooseMag);
         this.mag = null; st.magOut = 0;
         if (this.malf === 'doubleFeed') { // stripping the mag frees both jammed rounds: they fall out of the port
@@ -271,8 +274,9 @@ export class Weapon {
     if (this.busy || this.inspectAmt > 0.05) return;
     const st = this.p.state;
     if (this.slideLocked) { this.toast('Chamber: ' + (this.chamber === 'live' ? 'LOADED' : 'EMPTY') + ' (slide open)'); return; }
-    const base = st.slide;
+    let base = 0;
     this._seq([
+      this._do(() => { base = st.slide; }),
       this._pose(0.2, { rz: -0.65, ry: 0.35, rx: 0.1, x: -0.06, y: 0.03, z: 0.04 }),
       this._step(0.15, (k) => { st.slide = lerp(base, 0.014, ease(k)); }, () => this.audio.slideBack()),
       this._wait(0.6, () => this._event('status', 'Chamber: ' + (this.malf ? 'JAMMED' : this.chamber === 'live' ? 'LOADED — brass visible' : 'EMPTY'))),
@@ -371,7 +375,7 @@ export class Weapon {
       const hr = this.p.handRig.state;
       const want = (this._adsHeld || this._triggerHeld || this.time - this.lastFire < 0.6) && !this.busy ? 1 : 0;
       hr.trigger += (want - hr.trigger) * Math.min(1, dt * 14);
-      const magWork = st.magOut > 0.002 || (this.cur && this._magWork) ? 1 : 0;
+      const magWork = st.magOut > 0.002 ? 1 : 0;
       hr.supportOff += (magWork - hr.supportOff) * Math.min(1, dt * 10);
     }
     this.syncVisual();

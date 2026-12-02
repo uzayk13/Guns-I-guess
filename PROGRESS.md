@@ -1,6 +1,13 @@
 # Progress
 
 ## Phase 6 — Test + polish ✅
+- **Code-review pass** (13 fixes): props shootable again after RESET PROPS, drill timer no longer driven by stray
+  timeouts (cancel/restart safe, last hit ends the drill instantly), drills/physics freeze while paused, actions wait
+  for the slide cycle, bullet holes stick to moving targets, held V can't lock the slide after a pause, FTF can't
+  create an extra round, slide release refuses to feed into a double feed, recoil can't flip the camera, CONTROLS
+  works from the menu, graphics-quality change resizes post-processing, small leaks, time of day is remembered.
+- UI type switched to DIN-style faces (DIN on macOS, Bahnschrift on Windows) — range-signage look, no download.
+- Mountains: 5× radial resolution (no more vertical smearing).
 - `test/play.mjs`: end-to-end test that **double-clicks** the game (file://) and plays it with real mouse/keyboard input —
   20 checks (fire, ADS, mag drop, reload, checks, slide lock/release, hold-V lock, stovepipe drill, panel button,
   field strip, time of day, walking/collision, no page errors). All pass.

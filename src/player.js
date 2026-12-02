@@ -65,6 +65,7 @@ export class Player {
     if (weapon) {
       this.pitch += weapon.camKick.pitch; this.yaw += weapon.camKick.yaw; weapon.camKick.pitch = 0; weapon.camKick.yaw = 0;
       this.pitch -= weapon._camRecover || 0;
+      this.pitch = THREE.MathUtils.clamp(this.pitch, -1.45, 1.45);
     }
     // head bob
     const sp = this.speed;

@@ -44,6 +44,6 @@ export class Post {
     if (bloom !== undefined) this.bloom.enabled = bloom;
     if (smaa !== undefined) this.smaa.enabled = smaa;
   }
-  setSize(w, h) { this.composer.setSize(w, h); }
+  setSize(w, h) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
   render(dt) { this.composer.render(dt); }
 }

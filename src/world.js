@@ -275,13 +275,13 @@ export class World {
 
   _mountains() {
     // distant ring of mesas & ridges, hazed by fog
-    const segA = 720, rings = 8;
+    const segA = 720, rings = 40;
     const pos = [], idx = [], col = [];
     const r = rng(11);
     const c0 = new THREE.Color(0x9a6c4c), c1 = new THREE.Color(0x8d8a96);
     for (let j = 0; j <= rings; j++) for (let i = 0; i <= segA; i++) {
       const a = (i / segA) * Math.PI * 2;
-      const rad = 750 + j * 120;
+      const rad = 750 + j * (960 / rings);
       let n = 0, amp = 1, f = 2.2;
       for (let o = 0; o < 6; o++) { n += amp * (1 - Math.abs(vnoise(Math.cos(a) * f + 10 + o * 3.1, Math.sin(a) * f + j * 0.22 * f / 2.2) * 2 - 1)) ; amp *= 0.5; f *= 2.05; }
       n /= 1.97;

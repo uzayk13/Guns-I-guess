@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 const _n = new THREE.Vector3();
-let splinterGeo = null, splinterMat = null, pulpMat = null;
+let splinterGeo = null, splinterMat = null, pulpMat = null, pulpGeo = null;
 
 export function findHandler(obj) {
   for (let o = obj; o; o = o.parent) if (o.userData && o.userData.hit) return o.userData.hit;
@@ -43,9 +43,9 @@ export function bulletImpact(hit, dir, { fx, audio, listener }) {
       break;
     }
     case 'cactus': {
-      if (!pulpMat) pulpMat = new THREE.MeshStandardMaterial({ color: 0x7a9a55, roughness: 0.8 });
+      if (!pulpMat) { pulpMat = new THREE.MeshStandardMaterial({ color: 0x7a9a55, roughness: 0.8 }); pulpGeo = new THREE.DodecahedronGeometry(1, 0); }
       fx.hole(hit, 0.02);
-      fx.chunks(hit.point, n, 6, { geo: new THREE.DodecahedronGeometry(1, 0), mat: pulpMat, size: 0.015, speed: 1.5, up: 1, life: 10 });
+      fx.chunks(hit.point, n, 6, { geo: pulpGeo, mat: pulpMat, size: 0.015, speed: 1.5, up: 1, life: 10 });
       audio.splat(d);
       break;
     }

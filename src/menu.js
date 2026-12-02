@@ -1,8 +1,8 @@
 // Main menu / pause / settings overlay (the 3D part is driven from main.js).
 const CSS = `
-#menu{position:fixed;inset:0;z-index:10;display:flex;align-items:stretch;font-family:"Helvetica Neue",Arial,sans-serif;color:#f6efe3;user-select:none}
+#menu{position:fixed;inset:0;z-index:10;display:flex;align-items:stretch;font-family:"DIN Alternate","DIN Condensed",Bahnschrift,"Arial Narrow",sans-serif;color:#f6efe3;user-select:none}
 #menu .side{width:min(420px,92vw);padding:56px 44px;background:linear-gradient(90deg,rgba(16,11,8,.78),rgba(16,11,8,.35) 80%,rgba(16,11,8,0));display:flex;flex-direction:column}
-#menu h1{font-size:58px;line-height:.95;margin:0;font-weight:800;letter-spacing:-1px;text-shadow:0 2px 18px rgba(0,0,0,.4)}
+#menu h1{font-family:"DIN Condensed","DIN Alternate",Bahnschrift,"Arial Narrow",sans-serif;font-size:76px;line-height:.9;margin:0;font-weight:700;letter-spacing:1px;text-shadow:0 2px 18px rgba(0,0,0,.4)}
 #menu h1 span{display:block;font-size:15px;letter-spacing:7px;font-weight:600;color:#f2b46a;margin-top:12px}
 #menu .btns{margin-top:44px;display:flex;flex-direction:column;gap:10px}
 #menu button{all:unset;cursor:pointer;font-size:19px;font-weight:600;letter-spacing:2px;padding:12px 18px;border-radius:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);transition:background .15s,transform .15s}
