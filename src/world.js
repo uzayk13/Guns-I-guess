@@ -562,7 +562,7 @@ export class World {
     ctx.fillStyle = gr; ctx.fillRect(0, 0, 32, 32);
     const t = new THREE.CanvasTexture(c);
     const mat = new THREE.PointsMaterial({ size: 0.035, map: t, transparent: true, opacity: 0.55, depthWrite: false, color: 0xf0dcc0, sizeAttenuation: true });
-    const pts = new THREE.Points(g, mat); pts.frustumCulled = false;
+    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.layers.set(2);
     this.root.add(pts);
     this.animated.push((dt, time, pp) => {
       const s = 0.6 + this.windStrength * 2;

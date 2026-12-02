@@ -3,6 +3,7 @@ import { Body } from './phys.js';
 import { flashTexture, radialTexture, holeTexture } from './textures.js';
 import { makeCartridge, makeLooseMagazine } from './pistol.js';
 
+export const FX_LAYER = 2; // excluded from the AO pass
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _n = new THREE.Vector3();
 
 export class Effects {
@@ -48,7 +49,7 @@ export class Effects {
   smoke(pos, dir, n = 4, scale = 1, color = 0xdddddd) {
     for (let i = 0; i < n; i++) {
       const m = new THREE.SpriteMaterial({ map: this.smokeTex, color, transparent: true, depthWrite: false, opacity: 0.35 });
-      const s = new THREE.Sprite(m);
+      const s = new THREE.Sprite(m); s.layers.set(FX_LAYER);
       s.position.copy(pos);
       const sc = (0.04 + Math.random() * 0.04) * scale; s.scale.set(sc, sc, sc);
       this.scene.add(s);
@@ -60,7 +61,7 @@ export class Effects {
   dust(pos, normal, n = 8, color = 0xcaa87a, scale = 1) {
     for (let i = 0; i < n; i++) {
       const m = new THREE.SpriteMaterial({ map: this.smokeTex, color, transparent: true, depthWrite: false, opacity: 0.7 });
-      const s = new THREE.Sprite(m);
+      const s = new THREE.Sprite(m); s.layers.set(FX_LAYER);
       s.position.copy(pos);
       const sc = (0.08 + Math.random() * 0.1) * scale; s.scale.set(sc, sc, sc);
       this.scene.add(s);
@@ -72,7 +73,7 @@ export class Effects {
   sparks(pos, normal, n = 10) {
     for (let i = 0; i < n; i++) {
       const m = new THREE.SpriteMaterial({ map: this.sparkTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-      const s = new THREE.Sprite(m);
+      const s = new THREE.Sprite(m); s.layers.set(FX_LAYER);
       s.position.copy(pos);
       s.scale.setScalar(0.03 + Math.random() * 0.03);
       this.scene.add(s);

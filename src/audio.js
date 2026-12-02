@@ -122,6 +122,22 @@ export class AudioSys {
   splat(dist) { const { g, when } = this._dist(dist); this._noise({ dur: 0.25, type: 'lowpass', freq: 600, freqEnd: 150, gain: 0.7 * g, when }); this._tone({ freq: 120, freqEnd: 60, dur: 0.2, gain: 0.4 * g, when }); }
   hitmarker() { this._tone({ freq: 2200, dur: 0.04, gain: 0.06, type: 'triangle' }); }
 
+  // target carrier motor whine (loop while moving)
+  motor(on) {
+    if (!this.ctx) return;
+    if (on && !this._motor) {
+      const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 118;
+      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 2;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, this.t); g.gain.exponentialRampToValueAtTime(0.04, this.t + 0.15);
+      o.connect(f); f.connect(g); g.connect(this.master); o.start();
+      this._motor = { o, g };
+    } else if (!on && this._motor) {
+      const { o, g } = this._motor; g.gain.setTargetAtTime(0.0001, this.t, 0.05); o.stop(this.t + 0.3); this._motor = null;
+    }
+  }
+  motorBlip() { this._noise({ dur: 0.18, type: 'bandpass', freq: 700, q: 3, gain: 0.08 }); this._tone({ freq: 160, freqEnd: 220, dur: 0.18, gain: 0.04, type: 'sawtooth' }); }
+  ricochet(dist) { const { g, when } = this._dist(dist); this._tone({ freq: 2600 + Math.random() * 1500, freqEnd: 900, dur: 0.35, gain: 0.05 * g, when }); }
+
   startWind() {
     const ctx = this.ctx;
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;

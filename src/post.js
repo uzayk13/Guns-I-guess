@@ -23,6 +23,10 @@ export class Post {
     this.ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12 });
     this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
     this.ao.enabled = ao;
+    // particles (layer 2) must not write into the AO depth/normal buffers
+    camera.layers.enable(2);
+    const aoRender = this.ao.render.bind(this.ao);
+    this.ao.render = (...a) => { camera.layers.disable(2); aoRender(...a); camera.layers.enable(2); };
     composer.addPass(this.ao);
     this.vmPass = new RenderPass(vmScene, vmCamera);
     this.vmPass.clear = false; this.vmPass.clearDepth = true;

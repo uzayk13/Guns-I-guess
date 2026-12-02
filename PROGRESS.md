@@ -1,5 +1,17 @@
 # Progress
 
+## Phase 3 — Targets & props ✅  (temporary controls: click = shoot from screen center, **E** = press a panel button)
+- **Paper bullseye** on a motorized rail carrier (5/7/10/15/25 m, motor sound), bullet holes, ring scoring incl. X.
+- **Steel gongs** (3 at 15 m, 2 at 25 m) swinging on chains as real pendulums, distance-delayed ping, paint marks.
+- **6-plate popper rack** at 10 m: plates fall back on hit, clang, "rack cleared".
+- **5 pop-up silhouettes** behind sandbags + **timed pop-up drill** (random start delay, random order, 2.6 s exposure,
+  A/C/D zone scoring, buzzer + summary).
+- **Lateral steel mover** at 30 m.
+- **Prop table** at 8 m: glass bottles shatter, cans take holes and hop with physics, melons burst.
+- **Control panel** next to the bench: 9 buttons (DIST−, DIST+, NEW PAPER, POPUP DRILL, RESET STEEL, MOVER,
+  RESET PROPS, TIME OF DAY, MALFUNCTIONS) + green LCD display with score, distance, drill result.
+- Surface impacts everywhere else: sand dust, wood splinters, metal sparks + ricochets, cactus pulp.
+
 ## Phase 2 — World ✅  (open `index.html`, click to look around, WASD to walk, **T** cycles time of day)
 - Desert range terrain: flat gravel range (x ±28, z −60..15), berms on 3 sides, wind-shaped dunes beyond, distant mountain ring.
 - Sky with clouds + **3 times of day** (Noon / Golden hour / Dusk with 4 floodlights), each lit by a CC0 Poly Haven
