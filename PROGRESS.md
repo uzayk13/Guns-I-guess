@@ -1,5 +1,14 @@
 # Progress
 
+## Phase 5 — HUD + menu ✅
+- **Animated 3D main menu**: the pistol floats and turns over the bench at golden hour (occasional slide pull),
+  camera parallax follows the mouse; START / SETTINGS / CONTROLS. Esc pauses (RESUME + settings).
+- **Settings** (saved in the browser): mouse sensitivity, volume, malfunctions, show hands, graphics Low/Medium/High
+  (shadow resolution, ambient occlusion, render scale).
+- **HUD**: ammo `17 + 1` with round pips, status line (malfunction warnings stay up until cleared), crosshair that
+  opens up while moving and hides in ADS, hitmarker (gold for steel), floating score pops (+10, X, A +5, BOTTLE…),
+  drill timer, toasts, "E" prompt when looking at a panel button, inspect panel with strip step + parts list, H help.
+
 ## Phase 4 — Weapon logic + player ✅
 - **Full-sim pistol** (`src/weapon.js`): real 17+1, slide locks back on the last round, reload keeps it locked,
   **manual slide release (V)**, dead trigger after a dry fire until the slide is racked, racking ejects a live round,

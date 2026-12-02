@@ -12,7 +12,8 @@ import { bulletImpact } from './impacts.js';
 import { Weapon } from './weapon.js';
 import { Player } from './player.js';
 import { HUD } from './hud.js';
-import { Menu, loadSettings } from './menu.js';
+import { Menu, loadSettings, saveSettings } from './menu.js';
+import { radialTexture } from './textures.js';
 
 const q = new URLSearchParams(location.search);
 const settings = loadSettings();
@@ -73,7 +74,7 @@ function setTOD(i) {
   return t;
 }
 targets.actions.timeOfDay = () => { const t = setTOD(world.todIndex + 1); settings.tod = world.todIndex; hud.toast('Time of day: ' + t.name); };
-targets.actions.malfunctions = () => { settings.malfunctions = !settings.malfunctions; targets.setStatus({ malfunctions: settings.malfunctions }); hud.toast('Malfunctions ' + (settings.malfunctions ? 'ON (≈1 in 40 shots)' : 'OFF')); };
+targets.actions.malfunctions = () => { settings.malfunctions = !settings.malfunctions; saveSettings(settings); targets.setStatus({ malfunctions: settings.malfunctions }); hud.toast('Malfunctions ' + (settings.malfunctions ? 'ON (≈1 in 40 shots)' : 'OFF')); };
 targets.setStatus({ malfunctions: settings.malfunctions });
 
 // ---------------------------------------------------------------- events -> HUD
@@ -131,6 +132,7 @@ function startPlay() {
     vmCamera.fov = 55; vmCamera.updateProjectionMatrix();
   }
   mode = 'play';
+  menuShadow.visible = false;
   menu.hide(); hud.show(true); hud.help(false);
   if (canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } }
 }
@@ -195,6 +197,9 @@ player.onLand = () => { if (audio.ctx) audio._noise({ dur: 0.12, type: 'lowpass'
 
 // ---------------------------------------------------------------- menu scene (pistol floating over the bench, golden hour)
 const menuMouse = new THREE.Vector2();
+// soft contact shadow on the bench under the floating menu pistol
+const menuShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), new THREE.MeshBasicMaterial({ map: radialTexture([[0, 'rgba(0,0,0,0.55)'], [0.6, 'rgba(0,0,0,0.2)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false }));
+menuShadow.rotation.x = -Math.PI / 2; menuShadow.position.set(0, BENCH.h + 0.004, BENCH.z); menuShadow.layers.set(2); scene.add(menuShadow);
 function enterMenu() {
   mode = 'menu';
   setTOD(1);
@@ -205,13 +210,16 @@ function enterMenu() {
 }
 function updateMenu(t) {
   const target = new THREE.Vector3(0, BENCH.h + 0.25, BENCH.z);
-  const ang = -0.55 + menuMouse.x * 0.25;
-  camera.position.set(target.x + Math.sin(ang) * 1.25 - 0.15, target.y + 0.18 - menuMouse.y * 0.15, target.z + Math.cos(ang) * 1.25);
-  camera.lookAt(target.x - 0.32, target.y + 0.02, target.z);
+  const ang = -0.78 + menuMouse.x * 0.22;
+  camera.position.set(target.x + Math.sin(ang) * 0.72, target.y + 0.1 - menuMouse.y * 0.08, target.z + Math.cos(ang) * 0.72);
+  // look left of the gun so it sits in the right third (menu on the left)
+  const side = new THREE.Vector3(Math.cos(ang), 0, -Math.sin(ang));
+  camera.lookAt(target.x - side.x * 0.2, target.y - 0.01, target.z - side.z * 0.2);
   if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
   const r = pistol.root;
   r.position.set(target.x, target.y + Math.sin(t * 1.3) * 0.015, target.z);
   r.rotation.set(Math.sin(t * 0.7) * 0.06, t * 0.35, Math.sin(t * 0.5) * 0.05);
+  menuShadow.visible = true; menuShadow.rotation.z = -t * 0.35; menuShadow.material.opacity = 0.8 - Math.sin(t * 1.3) * 0.15;
   pistol.state.slide = Math.max(0, Math.sin(t * 0.9) - 0.94) * 0.7;  // occasional slide pull
   pistol.update();
   vmCamera.position.copy(camera.position); vmCamera.quaternion.copy(camera.quaternion);

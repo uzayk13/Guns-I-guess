@@ -218,7 +218,7 @@ export class Targets {
     const tex = silhouetteTexture();
     const back = new THREE.MeshStandardMaterial({ color: 0x7d5e3a, roughness: 1 });
     this.popups = [];
-    const spots = [[-13, -8], [-7, -20], [3.5, -14], [9.5, -18], [15, -9]];
+    const spots = [[-13, -8], [-7, -20], [3.5, -14], [12.5, -20], [15, -9]];
     for (const [x, z] of spots) {
       const g = new THREE.Group(); g.position.set(x, 0, z);
       g.lookAt(0, 0, 2); // face the firing line
