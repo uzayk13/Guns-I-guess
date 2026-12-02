@@ -1,6 +1,6 @@
-// Phase 2 entry: walkable desert range with time of day + viewmodel pistol.
+// Fun Gun — Desert Range. Entry point: renderer, scenes, systems, menu, game loop.
 import * as THREE from 'three';
-import { World } from './world.js';
+import { World, BENCH } from './world.js';
 import { Post } from './post.js';
 import { createRealisticPistol } from './glock.js';
 import { makeMaterials } from './pistol.js';
@@ -9,10 +9,19 @@ import { PhysWorld } from './phys.js';
 import { Effects } from './effects.js';
 import { Targets } from './targets.js';
 import { bulletImpact } from './impacts.js';
+import { Weapon } from './weapon.js';
+import { Player } from './player.js';
+import { HUD } from './hud.js';
+import { Menu, loadSettings } from './menu.js';
 
 const q = new URLSearchParams(location.search);
+const settings = loadSettings();
+const QUALITY = { low: { shadow: 1024, ao: false, pr: 1 }, medium: { shadow: 2048, ao: false, pr: 1.5 }, high: { shadow: 4096, ao: true, pr: 2 } };
+const qual = () => QUALITY[settings.shadows] || QUALITY.high;
+
+// ---------------------------------------------------------------- renderer & scenes
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, qual().pr));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -21,82 +30,241 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 12000);
 const vmScene = new THREE.Scene();
-const vmCamera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.01, 10);
+const vmCamera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.01, 20);
 vmScene.add(vmCamera);
-const audio = new AudioSys();
-const world = new World({ renderer, scene, audio });
+
+const menu = new Menu(settings, { onPlay: () => startPlay(), onChange: applySetting });
+const hud = new HUD(); hud.show(false);
+menu.onHelp = () => hud.help(!hud.helpOn);
+
+const audio = new AudioSys(); audio.volume = settings.volume;
+const world = new World({ renderer, scene, audio, shadowSize: qual().shadow });
 const phys = new PhysWorld(world.groundHeight); phys.surfaces = world.surfaces;
 const fx = new Effects(scene, phys, audio, makeMaterials());
 const targets = new Targets({ scene, world, phys, effects: fx, audio });
-targets.actions.timeOfDay = () => { const t = world.setTimeOfDay(world.todIndex + 1); syncVM(); targets.setStatus({ tod: t.name }); };
-targets.onEvent = (type, data) => { if (type !== 'hitmarker') console.log('EVENT', type, JSON.stringify(data)); };
-const ray = new THREE.Raycaster();
-function shoot(dir) {
-  ray.set(camera.position, dir.clone().normalize()); ray.far = 400;
-  const hits = ray.intersectObjects([...world.hittables, ...targets.hittables], false);
-  if (hits.length) bulletImpact(hits[0], dir.clone().normalize(), { fx, audio, listener: camera.position });
-  audio.gunshot();
-  return hits[0] && hits[0].object.userData.surface;
-}
-function interact() {
-  ray.set(camera.position, camera.getWorldDirection(new THREE.Vector3())); ray.far = 2.6;
-  const h = ray.intersectObjects(targets.interactables, false)[0];
-  if (h) { h.object.userData.interact(); return h.object.userData.label; }
-  return null;
-}
+
+// viewmodel lighting (own sun with a tight shadow frustum => crisp contact shadows on the gun/hands)
 const vmSun = new THREE.DirectionalLight(0xffffff, 2); vmSun.castShadow = true; vmSun.shadow.mapSize.set(1024, 1024);
-Object.assign(vmSun.shadow.camera, { left: -0.35, right: 0.35, top: 0.35, bottom: -0.35, near: 0.05, far: 3 });
-vmSun.shadow.bias = -0.0005;
+Object.assign(vmSun.shadow.camera, { left: -0.4, right: 0.4, top: 0.4, bottom: -0.4, near: 0.05, far: 4 });
+vmSun.shadow.bias = -0.0004; vmSun.shadow.normalBias = 0.002;
 const vmHemi = new THREE.HemisphereLight(0xffffff, 0x886644, 0.4);
-vmScene.add(vmSun, vmSun.target, vmHemi);
-const pistol = createRealisticPistol(); pistol.state.handsVisible = false; pistol.update();
-vmCamera.add(pistol.root);
-pistol.root.position.set(0.16, -0.16, -0.38);
-const post = new Post(renderer, scene, camera, vmScene, vmCamera);
+const vmFlood = new THREE.PointLight(0xfff0d6, 0, 3, 1.5); vmFlood.position.set(0.4, 0.5, 0.2);
+vmScene.add(vmSun, vmSun.target, vmHemi); vmCamera.add(vmFlood);
+const muzzleLight = new THREE.PointLight(0xffa04a, 0, 9, 2); scene.add(muzzleLight);
+
+const pistol = createRealisticPistol();
+fx.attachFlash(pistol.anchors.muzzle);
+const post = new Post(renderer, scene, camera, vmScene, vmCamera, { ao: qual().ao });
+
+const player = new Player(camera, world);
+player.sensitivity = settings.sensitivity;
+const weapon = new Weapon({ pistol, vmCamera, camera, audio, fx, settings });
 
 function syncVM() {
-  vmScene.environment = scene.environment; vmScene.environmentIntensity = scene.environmentIntensity; vmScene.environmentRotation.copy(scene.environmentRotation);
+  vmScene.environment = scene.environment; vmScene.environmentIntensity = scene.environmentIntensity;
+  vmScene.environmentRotation.copy(scene.environmentRotation);
   vmSun.color.copy(world.sun.color); vmSun.intensity = world.sun.intensity;
   vmHemi.color.copy(world.hemi.color); vmHemi.groundColor.copy(world.hemi.groundColor); vmHemi.intensity = world.hemi.intensity;
+  vmFlood.intensity = world.tod.flood ? 1.4 : 0;
 }
-world.setTimeOfDay(+(q.get('tod') || 0)); syncVM();
+function setTOD(i) {
+  const t = world.setTimeOfDay(i); syncVM();
+  targets.setStatus({ tod: t.name });
+  return t;
+}
+targets.actions.timeOfDay = () => { const t = setTOD(world.todIndex + 1); settings.tod = world.todIndex; hud.toast('Time of day: ' + t.name); };
+targets.actions.malfunctions = () => { settings.malfunctions = !settings.malfunctions; targets.setStatus({ malfunctions: settings.malfunctions }); hud.toast('Malfunctions ' + (settings.malfunctions ? 'ON (≈1 in 40 shots)' : 'OFF')); };
+targets.setStatus({ malfunctions: settings.malfunctions });
 
-// simple walker
-const player = { pos: new THREE.Vector3(0, 0, 0.6), yaw: 0, pitch: 0 };
-if (q.get('cam')) { const c = q.get('cam').split(',').map(Number); player.pos.set(c[0], c[1], c[2]); player.yaw = (c[3] || 0) * Math.PI / 180; player.pitch = (c[4] || 0) * Math.PI / 180; player.fly = true; }
-if (q.get('nogun')) pistol.root.visible = false;
-const keys = {};
-addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyT') { world.setTimeOfDay(world.todIndex + 1); syncVM(); } });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
-renderer.domElement.addEventListener('mousedown', () => { audio.init(); if (!document.pointerLockElement) renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock(); else shoot(camera.getWorldDirection(new THREE.Vector3())); });
-addEventListener('keydown', (e) => { if (e.code === 'KeyE') interact(); });
-addEventListener('mousemove', (e) => { if (document.pointerLockElement) { player.yaw -= e.movementX * 0.0022; player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0022, -1.5, 1.5); } });
-addEventListener('resize', () => {
+// ---------------------------------------------------------------- events -> HUD
+targets.onEvent = (type, d) => {
+  if (type === 'score') hud.pop(d.label, d.good);
+  else if (type === 'hitmarker') hud.hitmarker(d && d.steel);
+  else if (type === 'toast') hud.toast(d);
+  else if (type === 'drill') hud.drill(d);
+};
+const PARTS = ['Frame (polymer) + trigger group', 'Slide (+ sights, extractor)', 'Barrel (Browning tilt lock)', 'Recoil spring assembly', 'Magazine (17 rds)'];
+weapon.onEvent = (type, d) => {
+  if (type === 'toast') hud.toast(d);
+  else if (type === 'status') hud.status(d);
+  else if (type === 'malfunction') hud.status(weapon._malfHint(), true);
+  else if (type === 'shot') { muzzleLight.position.copy(d.pos); muzzleLight.intensity = world.tod.flood ? 60 : 25; }
+  else if (type === 'inspect') hud.inspect(d, pistol.stripSteps[weapon.stripTarget].name, PARTS);
+  else if (type === 'strip') hud.inspect(true, d.name, PARTS);
+};
+const ray = new THREE.Raycaster();
+weapon.onShot = (origin, dir) => {
+  ray.set(origin, dir); ray.far = 600; ray.near = 0.1;
+  const hits = ray.intersectObjects(hitList(), false);
+  const h = hits.find((x) => x.object.visible !== false);
+  if (h) setTimeout(() => bulletImpact(h, dir, { fx, audio, listener: camera.position }), Math.min(120, h.distance / 0.36)); // ~360 m/s
+};
+let _hitList = null, _hitN = -1;
+function hitList() {
+  const n = world.hittables.length + targets.hittables.length;
+  if (n !== _hitN) { _hitList = [...world.hittables, ...targets.hittables]; _hitN = n; }
+  return _hitList;
+}
+
+// ---------------------------------------------------------------- settings
+function applySetting(k, v) {
+  if (k === 'sensitivity') player.sensitivity = v;
+  if (k === 'volume') audio.setVolume(v);
+  if (k === 'malfunctions') targets.setStatus({ malfunctions: v });
+  if (k === 'shadows') {
+    const Q = qual();
+    renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr)); onResize();
+    world.sun.shadow.mapSize.set(Q.shadow, Q.shadow); if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
+    post.setQuality({ ao: Q.ao });
+  }
+}
+
+// ---------------------------------------------------------------- modes
+let mode = 'menu';
+const canvas = renderer.domElement;
+function startPlay() {
+  audio.init(); audio.setVolume(settings.volume);
+  if (mode === 'menu') {
+    setTOD(settings.tod || 0);
+    player.spawn();
+    vmCamera.add(pistol.root); pistol.root.position.set(0.16, -0.18, -0.4); pistol.root.rotation.set(0, 0, 0);
+    vmCamera.fov = 55; vmCamera.updateProjectionMatrix();
+  }
+  mode = 'play';
+  menu.hide(); hud.show(true); hud.help(false);
+  if (canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } }
+}
+function pause() {
+  if (mode !== 'play') return;
+  mode = 'pause';
+  menu.show('pause'); hud.show(false);
+  weapon.setAim(false); weapon.setTrigger(false);
+  for (const k in player.keys) player.keys[k] = false;
+}
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'play' && !q.get('nolock')) pause(); });
+
+// ---------------------------------------------------------------- input
+addEventListener('keydown', (e) => {
+  if (mode !== 'play') return;
+  if (e.repeat && e.code !== 'KeyW' && e.code !== 'KeyA' && e.code !== 'KeyS' && e.code !== 'KeyD') return;
+  player.keys[e.code] = true;
+  switch (e.code) {
+    case 'KeyR': weapon.reload(); break;
+    case 'KeyX': weapon.dropMag(); break;
+    case 'KeyV': weapon.rackDown(); break;
+    case 'KeyC': weapon.chamberCheck(); break;
+    case 'KeyZ': weapon.magCheck(); break;
+    case 'KeyF': weapon.toggleInspect(); break;
+    case 'KeyE': if (weapon.inspect) weapon.stripStep(1); else interact(); break;
+    case 'KeyQ': if (weapon.inspect) weapon.stripStep(-1); break;
+    case 'KeyH': hud.help(!hud.helpOn); break;
+    case 'KeyT': targets.actions.timeOfDay(); break;
+    case 'Escape': pause(); break;
+  }
+});
+addEventListener('keyup', (e) => { player.keys[e.code] = false; if (e.code === 'KeyV' && mode === 'play') weapon.rackUp(); });
+canvas.addEventListener('mousedown', (e) => {
+  if (mode !== 'play') return;
+  if (!document.pointerLockElement && !q.get('nolock')) { startPlay(); return; }
+  if (e.button === 0) { weapon.setTrigger(true); weapon.fire(new THREE.Vector3(player.vel.x, 0, player.vel.z)); }
+  if (e.button === 2) weapon.setAim(true);
+});
+addEventListener('mouseup', (e) => { if (e.button === 0) weapon.setTrigger(false); if (e.button === 2) weapon.setAim(false); });
+addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('mousemove', (e) => {
+  if (mode === 'menu') { menuMouse.set(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); return; }
+  if (mode !== 'play' || !document.pointerLockElement) return;
+  if (weapon.inspect) weapon.inspectDrag(e.movementX, e.movementY);
+  else player.onMouse(e.movementX, e.movementY);
+});
+addEventListener('wheel', (e) => { if (mode === 'play' && weapon.inspect) weapon.inspectWheel(e.deltaY); }, { passive: true });
+
+function interact() {
+  const h = lookAtButton();
+  if (h) h.object.userData.interact();
+}
+const _fwd = new THREE.Vector3();
+function lookAtButton() {
+  ray.set(camera.position, camera.getWorldDirection(_fwd)); ray.near = 0; ray.far = 2.6;
+  return ray.intersectObjects(targets.interactables, false)[0] || null;
+}
+
+// footsteps / landing
+player.onStep = (sp) => { if (audio.ctx) audio._noise({ dur: 0.07, type: 'lowpass', freq: 500 + sp * 80, gain: 0.05 + sp * 0.01 }); };
+player.onLand = () => { if (audio.ctx) audio._noise({ dur: 0.12, type: 'lowpass', freq: 380, gain: 0.18 }); };
+
+// ---------------------------------------------------------------- menu scene (pistol floating over the bench, golden hour)
+const menuMouse = new THREE.Vector2();
+function enterMenu() {
+  mode = 'menu';
+  setTOD(1);
+  vmScene.add(pistol.root);
+  weapon.inspect = false; weapon.inspectAmt = 0; weapon.stripTarget = 0;
+  pistol.state.handsVisible = false; pistol.spin.rotation.set(0, 0, 0);
+  menu.show('main'); hud.show(false);
+}
+function updateMenu(t) {
+  const target = new THREE.Vector3(0, BENCH.h + 0.25, BENCH.z);
+  const ang = -0.55 + menuMouse.x * 0.25;
+  camera.position.set(target.x + Math.sin(ang) * 1.25 - 0.15, target.y + 0.18 - menuMouse.y * 0.15, target.z + Math.cos(ang) * 1.25);
+  camera.lookAt(target.x - 0.32, target.y + 0.02, target.z);
+  if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
+  const r = pistol.root;
+  r.position.set(target.x, target.y + Math.sin(t * 1.3) * 0.015, target.z);
+  r.rotation.set(Math.sin(t * 0.7) * 0.06, t * 0.35, Math.sin(t * 0.5) * 0.05);
+  pistol.state.slide = Math.max(0, Math.sin(t * 0.9) - 0.94) * 0.7;  // occasional slide pull
+  pistol.update();
+  vmCamera.position.copy(camera.position); vmCamera.quaternion.copy(camera.quaternion);
+  if (vmCamera.fov !== camera.fov) { vmCamera.fov = camera.fov; vmCamera.updateProjectionMatrix(); }
+}
+
+// ---------------------------------------------------------------- loop
+function onResize() {
   camera.aspect = vmCamera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); vmCamera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight);
-});
-const clock = new THREE.Timer();
+}
+addEventListener('resize', onResize);
+const timer = new THREE.Timer();
 let t = 0;
 function frame() {
-  clock.update(); const dt = Math.min(clock.getDelta(), 0.05); t += dt;
-  const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), r = new THREE.Vector3(-f.z, 0, f.x);
-  const sp = (keys.ShiftLeft ? 6 : 3) * dt;
-  if (keys.KeyW) player.pos.addScaledVector(f, sp); if (keys.KeyS) player.pos.addScaledVector(f, -sp);
-  if (keys.KeyD) player.pos.addScaledVector(r, sp); if (keys.KeyA) player.pos.addScaledVector(r, -sp);
-  const eyeY = player.fly ? player.pos.y : world.groundHeight(player.pos.x, player.pos.z) + 1.65;
-  camera.position.set(player.pos.x, eyeY, player.pos.z);
-  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
-  vmCamera.position.copy(camera.position); vmCamera.quaternion.copy(camera.quaternion);
+  requestAnimationFrame(frame);
+  timer.update();
+  const dt = Math.min(timer.getDelta(), 0.05); t += dt;
+  if (mode === 'menu') updateMenu(t);
+  else if (mode === 'play') {
+    if (camera.fov === 50) { camera.fov = player.fov; camera.updateProjectionMatrix(); }
+    const pin = player.update(dt, weapon);
+    vmCamera.position.copy(camera.position); vmCamera.quaternion.copy(camera.quaternion);
+    weapon.update(dt, pin);
+    hud.ammo(weapon.mag ? weapon.mag.count : null, weapon.chamber === 'live');
+    hud.crosshair(weapon.ads < 0.3 && weapon.inspectAmt < 0.3, Math.min(14, player.speed * 3));
+    if (!weapon.malf && hud._malfShown) { hud.status(''); hud._malfShown = false; }
+    if (weapon.malf && !hud._malfShown) { hud.status(weapon._malfHint(), true); hud._malfShown = true; }
+    const b = weapon.inspect ? null : lookAtButton();
+    hud.prompt(b ? b.object.userData.label : null);
+  } else {
+    vmCamera.position.copy(camera.position); vmCamera.quaternion.copy(camera.quaternion);
+  }
+  muzzleLight.intensity *= Math.pow(0.0005, dt);
   world.update(dt, t, camera.position);
   targets.update(dt, t, camera.position);
   phys.step(dt);
   fx.update(dt);
-  vmSun.target.position.copy(camera.position); vmSun.position.copy(camera.position).addScaledVector(world.sunDir.y > 0.05 ? world.sunDir : new THREE.Vector3(0.3, 0.8, 0.4).normalize(), 1.5);
+  const sd = world.sunDir.y > 0.05 ? world.sunDir : new THREE.Vector3(0.3, 0.8, 0.4).normalize();
+  vmSun.target.position.copy(camera.position); vmSun.position.copy(camera.position).addScaledVector(sd, 2);
   post.render(dt);
-  requestAnimationFrame(frame);
 }
+
+enterMenu();
+syncVM();
+requestAnimationFrame(() => { menu.ready(); });
 frame();
-window.__game = { world, camera, pistol, post, targets, fx, phys, audio,
-  shootAt: (x, y, z) => shoot(new THREE.Vector3(x, y, z).sub(camera.position)),
+
+// debug / test hooks
+window.__game = {
+  world, targets, weapon, player, pistol, fx, audio, hud, camera,
+  start: () => startPlay(),
   look: (x, y, z) => { const d = new THREE.Vector3(x, y, z).sub(camera.position); player.yaw = Math.atan2(-d.x, -d.z); player.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); },
-  interact, fov: (f) => { camera.fov = f; camera.updateProjectionMatrix(); } };
+  setTOD,
+};
+if (q.get('autostart')) setTimeout(() => { startPlay(); if (q.get('tod')) setTOD(+q.get('tod')); }, 200);

@@ -20,7 +20,7 @@ p.state.slideStop = +(q.get('stop') || 0);
 p.state.magOut = +(q.get('mag') || 0);
 p.state.stovepipe = q.get('sp') === '1';
 p.state.doubleFeed = q.get('df') === '1';
-p.state.handsVisible = q.get('hands') === '1';
+p.state.handsVisible = q.get('hands') !== '0';
 p.update();
 const view = q.get('v') || 'persp';
 const c = new THREE.Vector3(0, -0.045, -0.08);

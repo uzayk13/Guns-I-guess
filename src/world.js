@@ -88,8 +88,8 @@ function rangeMask(x, z) {
 export const TOD = [
   { name: 'Noon', hdri: hdrNoon, elev: 64, az: 25, sun: 0xfff4e2, sunI: 3.4, hemiSky: 0xc4d8f0, hemiGround: 0xcaa57c, hemiI: 0.55, env: 0.9, exposure: 0.85,
     fog: 0xd7d2c8, fogNear: 120, fogFar: 2200, sky: { turbidity: 6, rayleigh: 1.1, mieCoefficient: 0.004, mieDirectionalG: 0.8, cloudCoverage: 0.25 }, flood: 0 },
-  { name: 'Golden hour', hdri: hdrGolden, elev: 7.5, az: 118, sun: 0xffaa62, sunI: 2.8, hemiSky: 0x9fb2d4, hemiGround: 0xb27e55, hemiI: 0.45, env: 0.8, exposure: 0.95,
-    fog: 0xe2b48c, fogNear: 90, fogFar: 1800, sky: { turbidity: 8, rayleigh: 2.4, mieCoefficient: 0.006, mieDirectionalG: 0.86, cloudCoverage: 0.35 }, flood: 0 },
+  { name: 'Golden hour', hdri: hdrGolden, elev: 8.5, az: 62, sun: 0xffaa62, sunI: 2.8, hemiSky: 0x9fb2d4, hemiGround: 0xb27e55, hemiI: 0.45, env: 0.8, exposure: 0.95,
+    fog: 0xe2b48c, fogNear: 90, fogFar: 1800, sky: { turbidity: 7, rayleigh: 2.2, mieCoefficient: 0.003, mieDirectionalG: 0.78, cloudCoverage: 0.35 }, flood: 0 },
   { name: 'Dusk', hdri: hdrDusk, elev: 4, skyElev: 0.6, az: 100, sun: 0xd88a6a, sunI: 0.5, hemiSky: 0x4a5a85, hemiGround: 0x3a2e2a, hemiI: 0.35, env: 0.55, exposure: 1.25,
     fog: 0x4a4350, fogNear: 80, fogFar: 1500, sky: { turbidity: 10, rayleigh: 3, mieCoefficient: 0.005, mieDirectionalG: 0.8, cloudCoverage: 0.3 }, flood: 1 },
 ];

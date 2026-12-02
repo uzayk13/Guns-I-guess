@@ -1,5 +1,19 @@
 # Progress
 
+## Phase 4 — Weapon logic + player ✅
+- **Full-sim pistol** (`src/weapon.js`): real 17+1, slide locks back on the last round, reload keeps it locked,
+  **manual slide release (V)**, dead trigger after a dry fire until the slide is racked, racking ejects a live round,
+  **hold V** locks the slide open. Chamber check (C, press-check shows brass), mag check (Z, shows count).
+- **Malfunctions** (toggle on the panel / settings, ≈1 in 40 shots): **stovepipe** & **failure to feed** → tap-rack (V);
+  **double feed** → racking with the mag in doesn't help: lock slide (hold V), strip mag (X), reload (R), rack (V).
+- Recoil: spring-damper on the gun + camera kick with ~70 % recovery; weapon sway lags the mouse, breathing, walk bob.
+- ADS (RMB) lines the real sights up (front post level in the rear notch, POA = top of the front post), slight zoom.
+- Casings eject from the port with physics and bounce/ring on the ground; dropped mags fall and stay.
+- **Inspect (F)**: orbit the gun (drag), zoom (wheel), **field strip** step by step (E/Q), only when unloaded.
+- **Gloved hands** fitted to the grip (thumbs-forward grip); trigger finger indexes along the frame and moves onto
+  the trigger when aiming/firing; support hand comes off during mag work.
+- Player: WASD, Shift sprint (gun lowers), Space jump, collisions with benches/posts/props, footsteps.
+
 ## Phase 3 — Targets & props ✅  (temporary controls: click = shoot from screen center, **E** = press a panel button)
 - **Paper bullseye** on a motorized rail carrier (5/7/10/15/25 m, motor sound), bullet holes, ring scoring incl. X.
 - **Steel gongs** (3 at 15 m, 2 at 25 m) swinging on chains as real pendulums, distance-delayed ping, paint marks.

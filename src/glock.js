@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { createPistol, makeMaterials, GRIP_ANGLE } from './pistol.js';
+import { buildHands } from './hands.js';
 import fbxBytes from '../assets/glock/Glock17.fbx';
 import baseURL from '../assets/glock/web/base.jpg';
 import normalURL from '../assets/glock/web/normal.jpg';
@@ -204,6 +205,13 @@ export function createRealisticPistol(mats = makeMaterials()) {
   const roundMeshes = d.rounds.map((g) => { const r = g.clone(); r.applyMatrix4(magInv); const o = m(r, gm.metal); I.magG.add(o); return o; });
   I.magRounds.length = 0; I.magRounds.push(...roundMeshes);
   while (I.magRounds.length < 2) I.magRounds.push(new THREE.Object3D());
+
+  // ---- gloved hands fitted to this frame
+  for (const c of [...I.hands.children]) I.hands.remove(c);
+  const hands = buildHands();
+  I.hands.add(hands.group);
+  p.handRig = hands;
+  p.hooks.push(() => hands.update());
 
   // ---- sights / ADS
   // eye on the line through the rear notch top and front sight top; use the front sight top as the sight line
