@@ -1,0 +1,18 @@
+{
+  "name": "fun-gun",
+  "version": "1.0.0",
+  "description": "Desert gun range playground (Three.js)",
+  "main": "index.js",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --outfile=game.js",
+    "preview": "esbuild test/pistol_test.js --bundle --outfile=pistol-preview.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0",
+    "three-bvh-csg": "^0.0.19"
+  }
+}

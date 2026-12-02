@@ -1,0 +1,28 @@
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+r.setSize(1200,800); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9aa4ad);
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const l = new THREE.DirectionalLight(0xffffff, 2.0); l.position.set(1,2,2); scene.add(l);
+const tl = new THREE.TextureLoader();
+const T = (n, srgb) => { const t = tl.load('glk/Glock17_'+n+'.png'); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.flipY = true; return t; };
+const mat = new THREE.MeshStandardMaterial({ map:T('BaseColor',1), normalMap:T('Normal'), roughnessMap:T('Roughness'), metalnessMap:T('Metalness'), metalness:1, roughness:1 });
+new FBXLoader().load('glk/'+(q.get('f')||'Glock17.fbx'), (obj) => {
+  const info = [];
+  obj.traverse(o => { if (o.isMesh) { o.material = mat; const b = new THREE.Box3().setFromObject(o); const s=b.getSize(new THREE.Vector3()), c=b.getCenter(new THREE.Vector3());
+    info.push(`${o.name} | parent=${o.parent&&o.parent.name} | verts=${o.geometry.attributes.position.count} | size=${s.toArray().map(v=>v.toFixed(2))} | center=${c.toArray().map(v=>v.toFixed(2))} | pos=${o.position.toArray().map(v=>v.toFixed(2))}`); } });
+  console.log('NODES\n'+info.join('\n'));
+  scene.add(obj);
+  const box = new THREE.Box3().setFromObject(obj); const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  console.log('TOTAL size', size.toArray().map(v=>v.toFixed(3)).join(','), 'center', c.toArray().map(v=>v.toFixed(3)).join(','), 'scale', obj.scale.toArray().join(','));
+  const R = Math.max(size.x,size.y,size.z);
+  const cam = new THREE.PerspectiveCamera(35, 1.5, R/100, R*20);
+  const v = q.get('v')||'a';
+  const dir = {a:[1,0.5,1.2], x:[1,0,0], z:[0,0,1], nx:[-1,0,0]}[v];
+  cam.position.copy(c).add(new THREE.Vector3(...dir).normalize().multiplyScalar(R*2.2)); cam.lookAt(c);
+  setTimeout(()=>{ r.render(scene, cam); window.__done=1; }, 2500);
+}, undefined, e => console.log('ERR', e.message||e));

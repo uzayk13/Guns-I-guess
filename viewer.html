@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Fun Gun · Glock viewer</title>
+<style>body{margin:0;overflow:hidden;font-family:-apple-system,Segoe UI,sans-serif;color:#eee}
+#p{position:fixed;top:12px;left:12px;background:#000a;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.9}
+label{display:flex;gap:10px;align-items:center}input{width:160px}
+#tip{position:fixed;bottom:12px;left:12px;background:#ffd54a;color:#222;padding:10px 12px;border-radius:8px;font-size:12px;max-width:460px}</style></head>
+<body>
+<div id="p"><b>Glock 17 viewer</b><br>
+<label>Slide <input id="slide" type="range" min="0" max="1" step="0.01" value="0"></label>
+<label>Trigger <input id="trigger" type="range" min="0" max="1" step="0.01" value="0"></label>
+<label>Magazine <input id="mag" type="range" min="0" max="1" step="0.01" value="0"></label>
+<span id="status">Loading…</span><br><small>Drag = rotate · Scroll = zoom · Right-drag = pan</small><button id="flip" style="display:none"></button></div>
+<div id="tip">Open with a local server (browsers block 3D files opened by double-click):<br>
+<code>cd ~/Desktop/"Fun Gun" && python3 -m http.server 8000</code><br>then visit <b>http://localhost:8000/viewer.html</b></div>
+<script src="viewer.js"></script></body></html>

@@ -1,0 +1,25 @@
+import * as THREE from 'three';
+import { createPistol } from '../src/pistol.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const r = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+r.setSize(1200,800); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9aa4ad);
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const l = new THREE.DirectionalLight(0xffffff, 2.5); l.position.set(1,2,2); scene.add(l);
+const cam = new THREE.PerspectiveCamera(35, 1.5, 0.01, 10);
+const p = createPistol();
+scene.add(p.root);
+const params = new URLSearchParams(location.search);
+const view = params.get('v')||'persp';
+p.state.slide = parseFloat(params.get('slide')||'0');
+p.state.strip = parseFloat(params.get('strip')||'0');
+p.state.handsVisible = params.get('hands')==='1';
+p.update();
+// model +X -> world -Z. right side of gun (+Z model) -> world +X
+const c = new THREE.Vector3(0,-0.045,-0.08);
+const pos = {right:[0.42,0.0,-0.08], left:[-0.42,0,-0.08], top:[0.05,0.45,-0.08], persp:[0.3,0.15,0.2], rear:[0.0,0.03,0.25], fp:[0.0,0.0197,0.15]}[view];
+cam.position.set(pos[0], pos[1]+(view==='fp'?0:-0.045), pos[2]);
+if(view==='fp') cam.lookAt(0,0.0197,-1); else cam.lookAt(c);
+r.render(scene, cam);
+window.__done = true;
